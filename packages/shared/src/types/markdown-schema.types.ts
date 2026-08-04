@@ -1,3 +1,5 @@
+import type { ProjectPriority, ProjectStatus } from './project.types.js';
+
 export type MarkdownSchemaVersion = 'mp/v1';
 
 export type ProjectDocumentFrontmatter = {
@@ -5,11 +7,18 @@ export type ProjectDocumentFrontmatter = {
   id: string;
   slug: string;
   title: string;
-  status: string;
-  priority?: string;
-  createdAt?: string;
-  updatedAt?: string;
-  labels?: string[];
+  status: ProjectStatus;
+  priority: ProjectPriority;
+  createdAt: string;
+  updatedAt: string;
+  labels: string[];
+};
+
+export type ProjectDocument = ProjectDocumentFrontmatter & {
+  summary: string;
+  goals: string[];
+  plan: string;
+  notes: string;
 };
 
 export type TasksDocumentFrontmatter = {

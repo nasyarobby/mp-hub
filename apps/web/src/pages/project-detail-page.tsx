@@ -31,16 +31,19 @@ export function ProjectDetailPage() {
       <ProjectPlanSection
         projectId={projectId}
         document={state.document}
-        onDocumentChange={state.setDocument}
         onPublished={() => void state.load()}
         onError={state.setError}
       />
-      <TaskPanel projectId={projectId} members={state.members} />
+      <TaskPanel
+        projectId={projectId}
+        members={state.members}
+        dataRevision={state.dataRevision}
+      />
       <ProjectTimeline
         projectId={projectId}
         versions={state.versions}
         canRestore={canRestore}
-        onRestored={() => void state.load()}
+        onRestored={() => state.reloadAfterRestore()}
         onError={state.setError}
       />
     </div>
@@ -52,6 +55,7 @@ function useProjectDetail(projectId: string) {
   const [members, setMembers] = useState<ProjectMember[]>([]);
   const [versions, setVersions] = useState<ProjectVersion[]>([]);
   const [document, setDocument] = useState('');
+  const [dataRevision, setDataRevision] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   async function load() {
@@ -65,6 +69,17 @@ function useProjectDetail(projectId: string) {
     setMembers(m.items);
     setVersions(v.items);
     setDocument(d.content);
+    setDataRevision((n) => n + 1);
+  }
+
+  async function reloadAfterRestore() {
+    setError(null);
+    try {
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to refresh project');
+      throw err;
+    }
   }
 
   useEffect(() => {
@@ -78,9 +93,10 @@ function useProjectDetail(projectId: string) {
     members,
     versions,
     document,
-    setDocument,
+    dataRevision,
     error,
     setError,
     load,
+    reloadAfterRestore,
   };
 }

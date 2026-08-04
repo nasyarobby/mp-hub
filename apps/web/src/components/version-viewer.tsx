@@ -1,4 +1,6 @@
 import type { ProjectVersion, ProjectVersionBundle } from '@mp/shared';
+import { PublishedAt } from './published-at.js';
+import { MarkdownView } from './markdown-view.js';
 
 type Props = {
   bundle: ProjectVersionBundle;
@@ -44,11 +46,11 @@ function VersionHeader(props: {
   return (
     <div className="mb-4 flex items-start justify-between gap-3">
       <div>
-        <h3 className="text-lg font-semibold">
-          Version v{v.version} ({v.gitTag})
-        </h3>
+        <h3 className="text-lg font-semibold">Version v{v.version}</h3>
         <p className="text-sm text-muted">
-          {v.publishedAt}
+          {v.publishedByUsername ?? v.publishedBy.slice(0, 8)}
+          {' · '}
+          <PublishedAt iso={v.publishedAt} />
           {v.message ? ` — ${v.message}` : ''}
         </p>
       </div>
@@ -67,9 +69,9 @@ function VersionMarkdown(props: { title: string; content: string }) {
   return (
     <section className="mb-4 grid gap-1">
       <h4 className="text-sm font-medium">{props.title}</h4>
-      <pre className="max-h-64 overflow-auto rounded-lg border border-separator bg-default p-3 text-xs whitespace-pre-wrap">
-        {props.content}
-      </pre>
+      <div className="max-h-64 overflow-auto rounded-lg border border-separator bg-default p-3">
+        <MarkdownView content={props.content} />
+      </div>
     </section>
   );
 }

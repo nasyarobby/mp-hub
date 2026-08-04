@@ -5,6 +5,8 @@ export type ProjectVersion = {
   gitTag: string;
   commitSha: string;
   publishedBy: string;
+  /** Resolved username for publishedBy; null if the user was deleted */
+  publishedByUsername: string | null;
   publishedAt: string;
   message: string | null;
 };
@@ -29,4 +31,9 @@ export type ProjectVersionBundle = {
 export type RestoreProjectResult = {
   restoredVersion: number;
   published: ProjectVersion | null;
+};
+
+export type ProjectWorkingTreeStatus = {
+  /** True when draft files differ from the last commit */
+  dirty: boolean;
 };

@@ -67,3 +67,34 @@ export function moveTaskInColumns(
 export function flattenColumns(columns: TaskColumns): Task[] {
   return TASK_STATUSES.flatMap((status) => columns[status]);
 }
+
+export type TaskFilterId = 'unassigned' | 'mine';
+
+export const TASK_FILTERS: {
+  id: TaskFilterId;
+  label: string;
+}[] = [
+  { id: 'unassigned', label: 'Unassigned' },
+  { id: 'mine', label: 'My tasks' },
+];
+
+export function filterTasks(
+  tasks: Task[],
+  filters: TaskFilterId[],
+  userId: string | null,
+): Task[] {
+  if (filters.length === 0) return tasks;
+  return tasks.filter((task) =>
+    filters.some((filter) => matchesFilter(task, filter, userId)),
+  );
+}
+
+function matchesFilter(
+  task: Task,
+  filter: TaskFilterId,
+  userId: string | null,
+): boolean {
+  if (filter === 'unassigned') return task.assigneeIds.length === 0;
+  if (!userId) return false;
+  return task.assigneeIds.includes(userId);
+}

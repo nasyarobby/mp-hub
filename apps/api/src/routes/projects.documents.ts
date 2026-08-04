@@ -14,6 +14,7 @@ import {
 } from '../repositories/versions.repository.js';
 import {
   diffTags,
+  hasUncommittedChanges,
   publishRepo,
   readWorkingFile,
   showFileAtTag,
@@ -64,6 +65,24 @@ function registerDocumentRoutes(app: FastifyInstance): void {
         );
       });
       return { ok: true };
+    },
+  );
+
+  registerWorkingTreeRoute(app);
+}
+
+function registerWorkingTreeRoute(app: FastifyInstance): void {
+  app.get<{ Params: { projectId: string } }>(
+    '/:projectId/working-tree',
+    async (request, reply) => {
+      const user = requireAuth(request, reply);
+      if (!user) return;
+      const project = await findProjectById(request.params.projectId);
+      if (!project) return reply.code(404).send({ error: 'Not found' });
+      if (!(await canViewProject(user, project.id))) {
+        return reply.code(403).send({ error: 'Forbidden' });
+      }
+      return { dirty: await hasUncommittedChanges(project.repoPath) };
     },
   );
 }

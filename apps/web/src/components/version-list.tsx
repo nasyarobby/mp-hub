@@ -1,4 +1,5 @@
 import type { ProjectVersion } from '@mp/shared';
+import { PublishedAt } from './published-at.js';
 
 type Props = {
   versions: ProjectVersion[];
@@ -15,8 +16,16 @@ export function VersionList({ versions, onOpen }: Props) {
             onClick={() => onOpen(v.version)}
             className="w-full rounded-lg border border-separator bg-surface/70 px-3 py-2 text-left text-sm hover:border-border"
           >
-            v{v.version} · {v.gitTag} · {v.publishedAt}
-            {v.message ? ` — ${v.message}` : ''}
+            <span className="font-medium">v{v.version}</span>
+            <span className="text-muted">
+              {' · '}
+              {publisherLabel(v)}
+              {' · '}
+              <PublishedAt iso={v.publishedAt} />
+            </span>
+            {v.message ? (
+              <span className="block truncate text-muted">— {v.message}</span>
+            ) : null}
           </button>
         </li>
       ))}
@@ -25,4 +34,8 @@ export function VersionList({ versions, onOpen }: Props) {
       )}
     </ul>
   );
+}
+
+function publisherLabel(v: ProjectVersion): string {
+  return v.publishedByUsername ?? v.publishedBy.slice(0, 8);
 }

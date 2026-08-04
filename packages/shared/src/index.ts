@@ -25,6 +25,7 @@ export type {
   RestoreProjectInput,
   ProjectVersionBundle,
   RestoreProjectResult,
+  ProjectWorkingTreeStatus,
 } from './types/project-version.types.js';
 export type {
   Task,
@@ -36,6 +37,7 @@ export type {
 } from './types/task.types.js';
 export type {
   MarkdownSchemaVersion,
+  ProjectDocument,
   ProjectDocumentFrontmatter,
   TasksDocumentFrontmatter,
 } from './types/markdown-schema.types.js';
@@ -57,6 +59,12 @@ export {
   MARKDOWN_SCHEMA,
   TASK_STATUSES,
   TASK_PRIORITIES,
+  PROJECT_STATUSES,
+  PROJECT_PRIORITIES,
   PROJECT_MD_FILENAME,
   TASKS_MD_FILENAME,
 } from './constants/markdown-schema.js';
+export {
+  parseProjectMarkdown,
+  serializeProjectMarkdown,
+} from './project-markdown.js';

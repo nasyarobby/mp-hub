@@ -5,6 +5,7 @@ import {
   MARKDOWN_SCHEMA,
   PROJECT_MD_FILENAME,
   TASKS_MD_FILENAME,
+  serializeProjectMarkdown,
 } from '@mp/shared';
 import { env } from '../config/env.js';
 
@@ -40,35 +41,21 @@ function buildSeedProjectMd(input: {
   title: string;
 }): string {
   const now = new Date().toISOString();
-  return `---
-schema: ${MARKDOWN_SCHEMA}
-id: ${input.projectId}
-slug: ${input.slug}
-title: ${input.title}
-status: draft
-priority: medium
-created_at: ${now}
-updated_at: ${now}
-labels:
----
-
-# Summary
-
-Describe this project.
-
-## Goals
-
-- 
-
-## Plan
-
-### Phase 1
-
-...
-
-## Notes
-
-`;
+  return serializeProjectMarkdown({
+    schema: MARKDOWN_SCHEMA,
+    id: input.projectId,
+    slug: input.slug,
+    title: input.title,
+    status: 'draft',
+    priority: 'medium',
+    createdAt: now,
+    updatedAt: now,
+    labels: [],
+    summary: 'Describe this project.',
+    goals: [],
+    plan: '### Phase 1\n\n...',
+    notes: '',
+  });
 }
 
 function buildSeedTasksMd(projectId: string): string {
@@ -147,6 +134,11 @@ export async function restoreFilesFromTag(
   const tasksMd = await showFileAtTag(repoPath, tag, TASKS_MD_FILENAME);
   await writeWorkingFile(repoPath, PROJECT_MD_FILENAME, projectMd);
   await writeWorkingFile(repoPath, TASKS_MD_FILENAME, tasksMd);
+}
+
+export async function hasUncommittedChanges(repoPath: string): Promise<boolean> {
+  const status = await simpleGit(projectRepoAbsPath(repoPath)).status();
+  return status.files.length > 0 || status.staged.length > 0;
 }
 
 export async function diffTags(

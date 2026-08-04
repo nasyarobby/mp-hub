@@ -140,12 +140,6 @@ function SlugField({ form }: { form: CreateFormState }) {
         onChange={(e) => form.setSlug(e.target.value)}
         placeholder={form.derivedSlug || 'auto-from-title'}
       />
-      <span className="text-xs text-muted">
-        Optional. Empty uses:{' '}
-        <code className="rounded bg-default px-1">
-          {form.slugPreview || '—'}
-        </code>
-      </span>
     </label>
   );
 }

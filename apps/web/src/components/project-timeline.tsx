@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type {
   ProjectVersion,
   ProjectVersionBundle,
+  ProjectWorkingTreeStatus,
   RestoreProjectResult,
 } from '@mp/shared';
 import { api } from '../lib/api.js';
@@ -12,7 +13,9 @@ type Props = {
   projectId: string;
   versions: ProjectVersion[];
   canRestore: boolean;
-  onRestored: () => void;
+  /** True when the plan editor has edits not yet saved to draft */
+  hasLocalUnsavedChanges?: boolean;
+  onRestored: () => void | Promise<void>;
   onError: (message: string | null) => void;
 };
 
@@ -74,6 +77,9 @@ async function runRestore(
   setBusy(true);
   props.onError(null);
   try {
+    const shouldRestore = await confirmRestoreIfDirty(props);
+    if (!shouldRestore) return;
+
     await api<RestoreProjectResult>(`/api/projects/${props.projectId}/restore`, {
       method: 'POST',
       body: JSON.stringify({
@@ -83,10 +89,21 @@ async function runRestore(
       }),
     });
     setBundle(null);
-    props.onRestored();
+    await props.onRestored();
   } catch (err) {
     props.onError(err instanceof Error ? err.message : 'Restore failed');
   } finally {
     setBusy(false);
   }
+}
+
+async function confirmRestoreIfDirty(props: Props): Promise<boolean> {
+  const status = await api<ProjectWorkingTreeStatus>(
+    `/api/projects/${props.projectId}/working-tree`,
+  );
+  const hasChanges = status.dirty || Boolean(props.hasLocalUnsavedChanges);
+  if (!hasChanges) return true;
+  return window.confirm(
+    'You have unsaved changes that will be overwritten. Continue?',
+  );
 }
