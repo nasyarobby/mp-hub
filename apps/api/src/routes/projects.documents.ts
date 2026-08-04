@@ -20,6 +20,7 @@ import {
   showFileAtTag,
   writeWorkingFile,
 } from '../services/git-repo.js';
+import { syncProjectMetaFromMarkdown } from '../services/project-meta-sync.js';
 import { withProjectLock } from '../services/project-lock.js';
 
 export function registerProjectDocuments(app: FastifyInstance): void {
@@ -63,6 +64,7 @@ function registerDocumentRoutes(app: FastifyInstance): void {
           PROJECT_MD_FILENAME,
           request.body.content,
         );
+        await syncProjectMetaFromMarkdown(project.id, request.body.content);
       });
       return { ok: true };
     },
@@ -159,6 +161,8 @@ async function publishProjectVersion(
   userId: string,
   message?: string,
 ) {
+  const projectMd = await readWorkingFile(project.repoPath, PROJECT_MD_FILENAME);
+  await syncProjectMetaFromMarkdown(project.id, projectMd);
   const next = project.latestVersion + 1;
   const { tag, sha } = await publishRepo({
     repoPath: project.repoPath,

@@ -99,9 +99,11 @@ function TaskBoardGrid(props: ViewProps) {
           onEdit={props.setEditing}
           onDragStart={props.setDraggingId}
           onDragEnd={() => props.setDraggingId(null)}
-          onDrop={(taskId, beforeTaskId) =>
-            void props.onDrop(status, taskId, beforeTaskId)
-          }
+          onDrop={(taskId, beforeTaskId) => {
+            // Remount on drop can skip dragend; clear dimming here too.
+            props.setDraggingId(null);
+            void props.onDrop(status, taskId, beforeTaskId);
+          }}
         />
       ))}
     </div>

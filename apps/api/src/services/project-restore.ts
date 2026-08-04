@@ -1,10 +1,12 @@
 import type { Project, ProjectVersion, RestoreProjectResult } from '@mp/shared';
+import { PROJECT_MD_FILENAME } from '@mp/shared';
 import {
   findProjectById,
   updateProjectMeta,
 } from '../repositories/projects.repository.js';
 import { findVersion, insertVersion } from '../repositories/versions.repository.js';
-import { publishRepo, restoreFilesFromTag } from './git-repo.js';
+import { publishRepo, readWorkingFile, restoreFilesFromTag } from './git-repo.js';
+import { syncProjectMetaFromMarkdown } from './project-meta-sync.js';
 import { withProjectLock } from './project-lock.js';
 
 export async function restoreProjectVersion(input: {
@@ -21,6 +23,11 @@ export async function restoreProjectVersion(input: {
 
   return withProjectLock(input.project.id, async () => {
     await restoreFilesFromTag(input.project.repoPath, meta.gitTag);
+    const projectMd = await readWorkingFile(
+      input.project.repoPath,
+      PROJECT_MD_FILENAME,
+    );
+    await syncProjectMetaFromMarkdown(input.project.id, projectMd);
     if (!input.publish) {
       return { restoredVersion: input.version, published: null };
     }
