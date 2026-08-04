@@ -5,16 +5,20 @@ import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.js';
 import { TaskPanel } from '../components/task-panel.js';
 import { ProjectPlanSection } from '../components/project-plan-section.js';
+import { ProjectMembersSection } from '../components/project-members-section.js';
 import { ProjectTimeline } from '../components/project-timeline.js';
+import { canManageProject } from '../lib/project-access.js';
 
 export function ProjectDetailPage() {
   const { projectId = '' } = useParams();
   const { user } = useAuth();
   const state = useProjectDetail(projectId);
+  const [tasksRevision, setTasksRevision] = useState(0);
   const canRestore =
     user?.globalRole === 'admin' ||
     user?.globalRole === 'manager' ||
     state.members.some((m) => m.userId === user?.id && m.role === 'staff');
+  const canManage = canManageProject(user, state.members);
 
   if (!state.project) return <p>{state.error ?? 'Loading project…'}</p>;
 
@@ -34,10 +38,17 @@ export function ProjectDetailPage() {
         onPublished={() => void state.load()}
         onError={state.setError}
       />
+      <ProjectMembersSection
+        projectId={projectId}
+        members={state.members}
+        canManage={canManage}
+        tasksRevision={tasksRevision}
+      />
       <TaskPanel
         projectId={projectId}
         members={state.members}
         dataRevision={state.dataRevision}
+        onTasksChanged={() => setTasksRevision((n) => n + 1)}
       />
       <ProjectTimeline
         projectId={projectId}

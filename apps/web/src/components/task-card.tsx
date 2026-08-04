@@ -29,7 +29,10 @@ export function TaskCard(props: Props) {
         if (id && id !== task.id) props.onDropBefore(id);
       }}
     >
-      <div className="flex items-stretch overflow-hidden rounded-lg border border-separator bg-surface hover:border-border">
+      <div
+        data-task-card
+        className="flex items-stretch overflow-hidden rounded-lg border border-separator bg-surface hover:border-border"
+      >
         <TaskDragHandle
           title={task.title}
           onDragStart={props.onDragStart}
@@ -61,6 +64,15 @@ function TaskDragHandle(props: {
       onDragStart={(e) => {
         e.dataTransfer.setData(TASK_DRAG_TYPE, props.taskId);
         e.dataTransfer.effectAllowed = 'move';
+        const card = e.currentTarget.closest('[data-task-card]');
+        if (card instanceof HTMLElement) {
+          const rect = card.getBoundingClientRect();
+          e.dataTransfer.setDragImage(
+            card,
+            e.clientX - rect.left,
+            e.clientY - rect.top,
+          );
+        }
         props.onDragStart(props.taskId);
       }}
       onDragEnd={props.onDragEnd}
@@ -76,17 +88,25 @@ function TaskCardBody(props: {
   onEdit: (task: Task) => void;
 }) {
   return (
-    <button
-      type="button"
+    // Native <button> text is omitted from HTML5 drag previews in Chromium.
+    <div
+      role="button"
+      tabIndex={0}
       onClick={() => props.onEdit(props.task)}
-      className="min-w-0 flex-1 px-3 py-2 text-left text-sm"
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          props.onEdit(props.task);
+        }
+      }}
+      className="min-w-0 flex-1 cursor-pointer px-3 py-2 text-left text-sm"
     >
       <div className="font-medium">{props.task.title}</div>
       <div className="mt-1 flex items-center gap-1 text-xs text-muted">
         <UserGroupIcon className="h-3.5 w-3.5" />
         {formatAssignees(props.task.assigneeIds, props.members)}
       </div>
-    </button>
+    </div>
   );
 }
 

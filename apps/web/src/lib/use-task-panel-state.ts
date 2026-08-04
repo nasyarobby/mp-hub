@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import type { Task, TaskStatus } from '@mp/shared';
 import { TASK_STATUSES } from '@mp/shared';
 import { api } from './api.js';
@@ -13,9 +13,13 @@ import {
   type TaskFilterId,
 } from './task-board.js';
 
-export function useTaskPanelState(projectId: string, dataRevision = 0) {
+export function useTaskPanelState(
+  projectId: string,
+  dataRevision = 0,
+  onTasksChanged?: () => void,
+) {
   const { user } = useAuth();
-  const board = useTaskBoard(projectId, dataRevision);
+  const board = useTaskBoard(projectId, dataRevision, onTasksChanged);
   const [title, setTitle] = useState('');
   const [editing, setEditing] = useState<Task | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -46,7 +50,14 @@ export function useTaskPanelState(projectId: string, dataRevision = 0) {
     onRemoveFilter: (id: TaskFilterId) =>
       setFilters((prev) => prev.filter((f) => f !== id)),
     onCreate: (e: FormEvent) =>
-      createTask(e, projectId, title, setTitle, board.setError, board.reload),
+      createTask(
+        e,
+        projectId,
+        title,
+        setTitle,
+        board.setError,
+        board.reload,
+      ),
     onDrop: board.onDrop,
     onSaved: async () => {
       setEditing(null);
@@ -55,13 +66,20 @@ export function useTaskPanelState(projectId: string, dataRevision = 0) {
   };
 }
 
-function useTaskBoard(projectId: string, dataRevision: number) {
+function useTaskBoard(
+  projectId: string,
+  dataRevision: number,
+  onTasksChanged?: () => void,
+) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [error, setError] = useState<string | null>(null);
   const grouped = useMemo(() => groupByStatus(tasks), [tasks]);
+  const onTasksChangedRef = useRef(onTasksChanged);
+  onTasksChangedRef.current = onTasksChanged;
 
   async function reload() {
     await loadTasks(projectId, setTasks);
+    onTasksChangedRef.current?.();
   }
 
   useEffect(() => {
@@ -89,6 +107,7 @@ function useTaskBoard(projectId: string, dataRevision: number) {
         beforeTaskId,
         setTasks,
         setError,
+        () => onTasksChangedRef.current?.(),
       ),
   };
 }
@@ -112,6 +131,7 @@ async function persistDrop(
   beforeTaskId: string | null,
   setTasks: (tasks: Task[]) => void,
   setError: (v: string | null) => void,
+  onTasksChanged?: () => void,
 ) {
   const nextColumns = moveTaskInColumns(
     grouped,
@@ -132,6 +152,7 @@ async function persistDrop(
       },
     );
     setTasks(data.items);
+    onTasksChanged?.();
   } catch (err) {
     setTasks(tasks);
     setError(err instanceof Error ? err.message : 'Reorder failed');

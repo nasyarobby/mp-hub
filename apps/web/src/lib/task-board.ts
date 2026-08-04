@@ -98,3 +98,7 @@ function matchesFilter(
   if (!userId) return false;
   return task.assigneeIds.includes(userId);
 }
+
+export function countTasksForAssignee(tasks: Task[], userId: string): number {
+  return tasks.filter((task) => task.assigneeIds.includes(userId)).length;
+}

@@ -17,10 +17,17 @@ type Props = {
   members: ProjectMember[];
   /** Bumped when project draft data is reloaded (e.g. after restore). */
   dataRevision?: number;
+  /** Called after tasks are created, updated, or reordered. */
+  onTasksChanged?: () => void;
 };
 
-export function TaskPanel({ projectId, members, dataRevision = 0 }: Props) {
-  const state = useTaskPanelState(projectId, dataRevision);
+export function TaskPanel({
+  projectId,
+  members,
+  dataRevision = 0,
+  onTasksChanged,
+}: Props) {
+  const state = useTaskPanelState(projectId, dataRevision, onTasksChanged);
   return <TaskPanelView {...state} members={members} projectId={projectId} />;
 }
 

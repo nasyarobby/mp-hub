@@ -126,6 +126,28 @@ export async function updateProjectTask(
   });
 }
 
+export async function removeAssigneeFromAllTasks(
+  projectId: string,
+  repoPath: string,
+  userId: string,
+): Promise<void> {
+  await withProjectLock(projectId, async () => {
+    const tasks = await loadTasks(repoPath);
+    const now = new Date().toISOString();
+    let changed = false;
+    const next = tasks.map((task) => {
+      if (!task.assigneeIds.includes(userId)) return task;
+      changed = true;
+      return {
+        ...task,
+        assigneeIds: task.assigneeIds.filter((id) => id !== userId),
+        updatedAt: now,
+      };
+    });
+    if (changed) await saveTasks(projectId, repoPath, next);
+  });
+}
+
 export async function deleteProjectTask(
   projectId: string,
   repoPath: string,

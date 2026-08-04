@@ -5,6 +5,7 @@ import { AppShell } from './components/app-shell.js';
 import { LoginPage } from './pages/login-page.js';
 import { ProjectsPage } from './pages/projects-page.js';
 import { ProjectDetailPage } from './pages/project-detail-page.js';
+import { ProjectMembersEditPage } from './pages/project-members-edit-page.js';
 import { ProjectPlanEditPage } from './pages/project-plan-edit-page.js';
 import { AdminUsersPage } from './pages/admin-users-page.js';
 
@@ -31,6 +32,10 @@ export function App() {
                     <Route
                       path="/projects/:projectId"
                       element={<ProjectDetailPage />}
+                    />
+                    <Route
+                      path="/projects/:projectId/members/edit"
+                      element={<ProjectMembersEditPage />}
                     />
                     <Route
                       path="/projects/:projectId/edit"
