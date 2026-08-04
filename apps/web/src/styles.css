@@ -87,6 +87,10 @@ a {
   color: var(--mp-accent);
 }
 
+.card {
+  border-radius: var(--radius-lg);
+}
+
 .mp-neon-active {
   color: var(--mp-accent);
   background: color-mix(in oklab, var(--mp-neon-cyan) 14%, transparent);

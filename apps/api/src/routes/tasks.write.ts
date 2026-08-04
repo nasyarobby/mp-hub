@@ -1,16 +1,24 @@
 import type { FastifyInstance } from 'fastify';
-import type { CreateTaskInput, UpdateTaskInput } from '@mp/shared';
+import type {
+  CreateTaskInput,
+  ReorderTasksInput,
+  TaskStatus,
+  UpdateTaskInput,
+} from '@mp/shared';
+import { TASK_STATUSES } from '@mp/shared';
 import { requireAuth } from '../auth/guards.js';
 import { canDeleteTask, canEditTasks } from '../auth/project-access.js';
 import { findProjectById } from '../repositories/projects.repository.js';
 import {
   createProjectTask,
   deleteProjectTask,
+  reorderProjectTasks,
   updateProjectTask,
 } from '../services/tasks-service.js';
 
 export function registerTaskWrites(app: FastifyInstance): void {
   registerCreate(app);
+  registerReorder(app);
   registerUpdateDelete(app);
 }
 
@@ -40,6 +48,50 @@ function registerCreate(app: FastifyInstance): void {
       }
     },
   );
+}
+
+function registerReorder(app: FastifyInstance): void {
+  app.put<{ Params: { projectId: string }; Body: ReorderTasksInput }>(
+    '/reorder',
+    async (request, reply) => {
+      const user = requireAuth(request, reply);
+      if (!user) return;
+      const project = await findProjectById(request.params.projectId);
+      if (!project) return reply.code(404).send({ error: 'Not found' });
+      if (!(await canEditTasks(user, project.id))) {
+        return reply.code(403).send({ error: 'Forbidden' });
+      }
+      const columns = normalizeColumns(request.body?.columns);
+      if (!columns) {
+        return reply.code(400).send({ error: 'columns required' });
+      }
+      try {
+        const items = await reorderProjectTasks(
+          project.id,
+          project.repoPath,
+          { columns },
+        );
+        return { items };
+      } catch (err) {
+        return reply.code(400).send({ error: String(err) });
+      }
+    },
+  );
+}
+
+function normalizeColumns(
+  raw: ReorderTasksInput['columns'] | undefined,
+): Record<TaskStatus, string[]> | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const columns = {} as Record<TaskStatus, string[]>;
+  for (const status of TASK_STATUSES) {
+    const ids = raw[status];
+    if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) {
+      return null;
+    }
+    columns[status] = ids;
+  }
+  return columns;
 }
 
 function registerUpdateDelete(app: FastifyInstance): void {

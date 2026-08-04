@@ -35,3 +35,8 @@ export type UpdateTaskInput = {
   labels?: string[];
   body?: string;
 };
+
+/** Task ids per status column; every existing task id must appear exactly once. */
+export type ReorderTasksInput = {
+  columns: Record<TaskStatus, string[]>;
+};

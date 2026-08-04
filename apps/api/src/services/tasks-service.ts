@@ -1,5 +1,11 @@
-import type { CreateTaskInput, Task, TaskStatus, UpdateTaskInput } from '@mp/shared';
-import { TASKS_MD_FILENAME } from '@mp/shared';
+import type {
+  CreateTaskInput,
+  ReorderTasksInput,
+  Task,
+  TaskStatus,
+  UpdateTaskInput,
+} from '@mp/shared';
+import { TASK_STATUSES, TASKS_MD_FILENAME } from '@mp/shared';
 import { ulid } from 'ulid';
 import { areAllMembers } from '../repositories/members.repository.js';
 import { readWorkingFile, writeWorkingFile } from './git-repo.js';
@@ -131,5 +137,53 @@ export async function deleteProjectTask(
     if (next.length === tasks.length) return false;
     await saveTasks(projectId, repoPath, next);
     return true;
+  });
+}
+
+export async function reorderProjectTasks(
+  projectId: string,
+  repoPath: string,
+  input: ReorderTasksInput,
+): Promise<Task[]> {
+  return withProjectLock(projectId, async () => {
+    const tasks = await loadTasks(repoPath);
+    const next = applyReorder(tasks, input.columns);
+    await saveTasks(projectId, repoPath, next);
+    return next;
+  });
+}
+
+function applyReorder(
+  tasks: Task[],
+  columns: Record<TaskStatus, string[]>,
+): Task[] {
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const seen = new Set<string>();
+  const orderedIds: { id: string; status: TaskStatus }[] = [];
+
+  for (const status of TASK_STATUSES) {
+    const ids = columns[status] ?? [];
+    for (const id of ids) {
+      if (!byId.has(id)) throw new Error(`Unknown task id: ${id}`);
+      if (seen.has(id)) throw new Error(`Duplicate task id: ${id}`);
+      seen.add(id);
+      orderedIds.push({ id, status });
+    }
+  }
+
+  if (seen.size !== byId.size) {
+    throw new Error('Reorder must include every task exactly once');
+  }
+
+  const now = new Date().toISOString();
+  return orderedIds.map(({ id, status }) => {
+    const prev = byId.get(id)!;
+    if (prev.status === status) return prev;
+    return {
+      ...prev,
+      status,
+      updatedAt: now,
+      completedAt: status === 'done' ? (prev.completedAt ?? now) : null,
+    };
   });
 }

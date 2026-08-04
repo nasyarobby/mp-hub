@@ -3,6 +3,13 @@ import { CheckCircleIcon } from '@heroicons/react/24/outline';
 import type { ProjectMember, Task, TaskStatus } from '@mp/shared';
 import { TASK_STATUSES } from '@mp/shared';
 import { api } from '../lib/api.js';
+import {
+  columnsToIdMap,
+  flattenColumns,
+  groupByStatus,
+  moveTaskInColumns,
+  type TaskColumns,
+} from '../lib/task-board.js';
 import { TaskEditForm } from './task-edit-form.js';
 import { TaskStatusColumn } from './task-status-column.js';
 import { TaskCreateRow } from './task-create-row.js';
@@ -17,17 +24,11 @@ export function TaskPanel({ projectId, members }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [editing, setEditing] = useState<Task | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
   const grouped = useMemo(() => groupByStatus(tasks), [tasks]);
 
-  async function load() {
-    const data = await api<{ items: Task[] }>(
-      `/api/projects/${projectId}/tasks`,
-    );
-    setTasks(data.items);
-  }
-
   useEffect(() => {
-    void load().catch((err) =>
+    void loadTasks(projectId, setTasks).catch((err) =>
       setError(err instanceof Error ? err.message : 'Failed'),
     );
   }, [projectId]);
@@ -42,13 +43,76 @@ export function TaskPanel({ projectId, members }: Props) {
       grouped={grouped}
       members={members}
       projectId={projectId}
-      onCreate={(e) => createTask(e, projectId, title, setTitle, setError, load)}
+      draggingId={draggingId}
+      setDraggingId={setDraggingId}
+      onCreate={(e) =>
+        createTask(e, projectId, title, setTitle, setError, () =>
+          loadTasks(projectId, setTasks),
+        )
+      }
+      onDrop={(status, taskId, beforeTaskId) =>
+        persistDrop(
+          projectId,
+          tasks,
+          grouped,
+          status,
+          taskId,
+          beforeTaskId,
+          setTasks,
+          setError,
+        )
+      }
       onSaved={async () => {
         setEditing(null);
-        await load();
+        await loadTasks(projectId, setTasks);
       }}
     />
   );
+}
+
+async function loadTasks(
+  projectId: string,
+  setTasks: (tasks: Task[]) => void,
+) {
+  const data = await api<{ items: Task[] }>(
+    `/api/projects/${projectId}/tasks`,
+  );
+  setTasks(data.items);
+}
+
+async function persistDrop(
+  projectId: string,
+  tasks: Task[],
+  grouped: TaskColumns,
+  status: TaskStatus,
+  taskId: string,
+  beforeTaskId: string | null,
+  setTasks: (tasks: Task[]) => void,
+  setError: (v: string | null) => void,
+) {
+  const nextColumns = moveTaskInColumns(
+    grouped,
+    taskId,
+    status,
+    beforeTaskId,
+  );
+  if (!nextColumns || !didColumnsChange(grouped, nextColumns)) return;
+
+  setTasks(flattenColumns(nextColumns));
+  setError(null);
+  try {
+    const data = await api<{ items: Task[] }>(
+      `/api/projects/${projectId}/tasks/reorder`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ columns: columnsToIdMap(nextColumns) }),
+      },
+    );
+    setTasks(data.items);
+  } catch (err) {
+    setTasks(tasks);
+    setError(err instanceof Error ? err.message : 'Reorder failed');
+  }
 }
 
 async function createTask(
@@ -73,18 +137,39 @@ async function createTask(
   }
 }
 
-function TaskPanelView(props: {
+function didColumnsChange(a: TaskColumns, b: TaskColumns): boolean {
+  return TASK_STATUSES.some((status) => {
+    const left = a[status];
+    const right = b[status];
+    if (left.length !== right.length) return true;
+    return left.some(
+      (task, i) =>
+        task.id !== right[i]?.id || task.status !== right[i]?.status,
+    );
+  });
+}
+
+type ViewProps = {
   title: string;
   setTitle: (v: string) => void;
   error: string | null;
   editing: Task | null;
   setEditing: (t: Task | null) => void;
-  grouped: Record<TaskStatus, Task[]>;
+  grouped: TaskColumns;
   members: ProjectMember[];
   projectId: string;
+  draggingId: string | null;
+  setDraggingId: (id: string | null) => void;
   onCreate: (e: FormEvent) => Promise<void>;
+  onDrop: (
+    status: TaskStatus,
+    taskId: string,
+    beforeTaskId: string | null,
+  ) => Promise<void>;
   onSaved: () => Promise<void>;
-}) {
+};
+
+function TaskPanelView(props: ViewProps) {
   return (
     <section className="grid gap-4">
       <div className="flex items-center gap-2">
@@ -106,28 +191,29 @@ function TaskPanelView(props: {
           onSaved={props.onSaved}
         />
       )}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {TASK_STATUSES.map((status) => (
-          <TaskStatusColumn
-            key={status}
-            status={status}
-            tasks={props.grouped[status]}
-            members={props.members}
-            onEdit={props.setEditing}
-          />
-        ))}
-      </div>
+      <TaskBoardGrid {...props} />
     </section>
   );
 }
 
-function groupByStatus(tasks: Task[]): Record<TaskStatus, Task[]> {
-  const map: Record<TaskStatus, Task[]> = {
-    todo: [],
-    doing: [],
-    blocked: [],
-    done: [],
-  };
-  for (const task of tasks) map[task.status].push(task);
-  return map;
+function TaskBoardGrid(props: ViewProps) {
+  return (
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      {TASK_STATUSES.map((status) => (
+        <TaskStatusColumn
+          key={status}
+          status={status}
+          tasks={props.grouped[status]}
+          members={props.members}
+          draggingId={props.draggingId}
+          onEdit={props.setEditing}
+          onDragStart={props.setDraggingId}
+          onDragEnd={() => props.setDraggingId(null)}
+          onDrop={(taskId, beforeTaskId) =>
+            void props.onDrop(status, taskId, beforeTaskId)
+          }
+        />
+      ))}
+    </div>
+  );
 }

@@ -32,6 +32,7 @@ export type {
   TaskPriority,
   CreateTaskInput,
   UpdateTaskInput,
+  ReorderTasksInput,
 } from './types/task.types.js';
 export type {
   MarkdownSchemaVersion,
