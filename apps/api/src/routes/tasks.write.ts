@@ -1,0 +1,90 @@
+import type { FastifyInstance } from 'fastify';
+import type { CreateTaskInput, UpdateTaskInput } from '@mp/shared';
+import { requireAuth } from '../auth/guards.js';
+import { canDeleteTask, canEditTasks } from '../auth/project-access.js';
+import { findProjectById } from '../repositories/projects.repository.js';
+import {
+  createProjectTask,
+  deleteProjectTask,
+  updateProjectTask,
+} from '../services/tasks-service.js';
+
+export function registerTaskWrites(app: FastifyInstance): void {
+  registerCreate(app);
+  registerUpdateDelete(app);
+}
+
+function registerCreate(app: FastifyInstance): void {
+  app.post<{ Params: { projectId: string }; Body: CreateTaskInput }>(
+    '/',
+    async (request, reply) => {
+      const user = requireAuth(request, reply);
+      if (!user) return;
+      const project = await findProjectById(request.params.projectId);
+      if (!project) return reply.code(404).send({ error: 'Not found' });
+      if (!(await canEditTasks(user, project.id))) {
+        return reply.code(403).send({ error: 'Forbidden' });
+      }
+      if (!request.body?.title) {
+        return reply.code(400).send({ error: 'title required' });
+      }
+      try {
+        const task = await createProjectTask(
+          project.id,
+          project.repoPath,
+          request.body,
+        );
+        return reply.code(201).send(task);
+      } catch (err) {
+        return reply.code(400).send({ error: String(err) });
+      }
+    },
+  );
+}
+
+function registerUpdateDelete(app: FastifyInstance): void {
+  app.patch<{
+    Params: { projectId: string; taskId: string };
+    Body: UpdateTaskInput;
+  }>('/:taskId', async (request, reply) => {
+    const user = requireAuth(request, reply);
+    if (!user) return;
+    const project = await findProjectById(request.params.projectId);
+    if (!project) return reply.code(404).send({ error: 'Not found' });
+    if (!(await canEditTasks(user, project.id))) {
+      return reply.code(403).send({ error: 'Forbidden' });
+    }
+    try {
+      const task = await updateProjectTask(
+        project.id,
+        project.repoPath,
+        request.params.taskId,
+        request.body ?? {},
+      );
+      if (!task) return reply.code(404).send({ error: 'Task not found' });
+      return task;
+    } catch (err) {
+      return reply.code(400).send({ error: String(err) });
+    }
+  });
+
+  app.delete<{ Params: { projectId: string; taskId: string } }>(
+    '/:taskId',
+    async (request, reply) => {
+      const user = requireAuth(request, reply);
+      if (!user) return;
+      const project = await findProjectById(request.params.projectId);
+      if (!project) return reply.code(404).send({ error: 'Not found' });
+      if (!(await canDeleteTask(user, project.id))) {
+        return reply.code(403).send({ error: 'Forbidden' });
+      }
+      const ok = await deleteProjectTask(
+        project.id,
+        project.repoPath,
+        request.params.taskId,
+      );
+      if (!ok) return reply.code(404).send({ error: 'Task not found' });
+      return { ok: true };
+    },
+  );
+}

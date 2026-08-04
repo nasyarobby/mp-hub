@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mp-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mp
+      POSTGRES_PASSWORD: mp
+      POSTGRES_DB: mp
+    ports:
+      - "5432:5432"
+    volumes:
+      - mp_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mp -d mp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mp_pg_data:

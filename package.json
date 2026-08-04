@@ -1,0 +1,31 @@
+{
+  "name": "mp-project",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.33.0",
+  "scripts": {
+    "dev": "pnpm -r --parallel --filter @mp/api --filter @mp/web run dev",
+    "dev:api": "pnpm --filter @mp/api dev",
+    "dev:web": "pnpm --filter @mp/web dev",
+    "build": "pnpm --filter @mp/shared build && pnpm --filter @mp/web build && pnpm --filter @mp/api build",
+    "lint": "pnpm -r run lint",
+    "typecheck": "pnpm -r run typecheck",
+    "db:migrate": "pnpm --filter @mp/api db:migrate",
+    "db:seed": "pnpm --filter @mp/api db:seed",
+    "start": "pnpm --filter @mp/api start"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.32.0",
+    "@types/node": "^22.17.0",
+    "eslint": "^9.32.0",
+    "globals": "^16.3.0",
+    "typescript": "^5.9.2",
+    "typescript-eslint": "^8.39.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "argon2",
+      "esbuild"
+    ]
+  }
+}
