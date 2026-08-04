@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './lib/auth.js';
+import { ThemeProvider } from './lib/theme.js';
 import { AppShell } from './components/app-shell.js';
 import { LoginPage } from './pages/login-page.js';
 import { ProjectsPage } from './pages/projects-page.js';
@@ -8,31 +9,33 @@ import { AdminUsersPage } from './pages/admin-users-page.js';
 
 function Protected({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
-  if (loading) return <p className="p-8">Loading…</p>;
+  if (loading) return <p className="p-8 text-foreground">Loading…</p>;
   if (!user) return <Navigate to="/login" replace />;
   return children;
 }
 
 export function App() {
   return (
-    <AuthProvider>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route
-          path="/*"
-          element={
-            <Protected>
-              <AppShell>
-                <Routes>
-                  <Route path="/" element={<ProjectsPage />} />
-                  <Route path="/projects/:projectId" element={<ProjectDetailPage />} />
-                  <Route path="/admin/users" element={<AdminUsersPage />} />
-                </Routes>
-              </AppShell>
-            </Protected>
-          }
-        />
-      </Routes>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route
+            path="/*"
+            element={
+              <Protected>
+                <AppShell>
+                  <Routes>
+                    <Route path="/" element={<ProjectsPage />} />
+                    <Route path="/projects/:projectId" element={<ProjectDetailPage />} />
+                    <Route path="/admin/users" element={<AdminUsersPage />} />
+                  </Routes>
+                </AppShell>
+              </Protected>
+            }
+          />
+        </Routes>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

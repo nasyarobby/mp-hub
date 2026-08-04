@@ -22,12 +22,12 @@ export function ProjectDetailPage() {
     <div className="flex flex-col gap-8">
       <header>
         <h1 className="text-2xl font-semibold">{state.project.title}</h1>
-        <p className="text-black/60">
+        <p className="text-muted">
           {state.project.slug} · {state.project.status} · latest v
           {state.project.latestVersion}
         </p>
       </header>
-      {state.error && <p className="text-sm text-red-700">{state.error}</p>}
+      {state.error && <p className="text-sm text-danger">{state.error}</p>}
       <ProjectPlanSection
         projectId={projectId}
         document={state.document}

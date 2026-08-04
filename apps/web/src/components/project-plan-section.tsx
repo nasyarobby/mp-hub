@@ -16,7 +16,7 @@ export function ProjectPlanSection(props: Props) {
     <section className="grid gap-3">
       <h2 className="text-lg font-medium">Plan (project.md)</h2>
       <textarea
-        className="min-h-48 w-full rounded-xl border border-black/15 bg-white/80 p-3 font-mono text-sm"
+        className="min-h-48 w-full rounded-xl border border-separator bg-surface/80 p-3 font-mono text-sm"
         value={props.document}
         onChange={(e) => props.onDocumentChange(e.target.value)}
       />
@@ -70,7 +70,7 @@ function PlanActions(props: {
     <div className="flex flex-wrap gap-2">
       <Button onPress={() => void saveDocument()}>Save draft</Button>
       <input
-        className="rounded-lg border border-black/15 bg-white px-3 py-2 text-sm"
+        className="rounded-lg border border-separator bg-surface px-3 py-2 text-sm"
         placeholder="Publish message"
         value={props.message}
         onChange={(e) => props.setMessage(e.target.value)}

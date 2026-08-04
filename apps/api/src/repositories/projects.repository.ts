@@ -8,6 +8,11 @@ export async function findProjectById(id: string): Promise<Project | null> {
   return row ? mapProject(row) : null;
 }
 
+export async function findProjectBySlug(slug: string): Promise<Project | null> {
+  const row = await getDb()<ProjectRow>('projects').where({ slug }).first();
+  return row ? mapProject(row) : null;
+}
+
 export async function listProjects(): Promise<Project[]> {
   const rows = await getDb()<ProjectRow>('projects').orderBy('updated_at', 'desc');
   return rows.map(mapProject);
@@ -59,7 +64,7 @@ export async function updateProjectMeta(
 }
 
 export async function createProjectRecord(
-  input: CreateProjectInput,
+  input: CreateProjectInput & { slug: string },
   createdBy: string,
   repoPath: string,
 ): Promise<Project> {

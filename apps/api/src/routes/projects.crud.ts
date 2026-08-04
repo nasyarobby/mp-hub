@@ -8,7 +8,12 @@ import {
   listProjectsForUser,
   updateProjectMeta,
 } from '../repositories/projects.repository.js';
-import { createProjectWithRepo } from '../services/project-create.js';
+import {
+  createProjectWithRepo,
+  ProjectSlugConflictError,
+  ProjectSlugInvalidError,
+} from '../services/project-create.js';
+import { enrichProjectsWithTaskCounts } from '../services/project-task-counts.js';
 
 export function registerProjectCrud(app: FastifyInstance): void {
   registerListAndCreate(app);
@@ -19,10 +24,11 @@ function registerListAndCreate(app: FastifyInstance): void {
   app.get('/', async (request, reply) => {
     const user = requireAuth(request, reply);
     if (!user) return;
-    const items =
+    const projects =
       user.globalRole === 'admin' || user.globalRole === 'manager'
         ? await listProjects()
         : await listProjectsForUser(user.id);
+    const items = await enrichProjectsWithTaskCounts(projects);
     return { items };
   });
 
@@ -30,13 +36,22 @@ function registerListAndCreate(app: FastifyInstance): void {
     const user = requireGlobalRole(request, reply, ['manager', 'admin']);
     if (!user) return;
     const body = request.body;
-    if (!body?.slug || !body?.title) {
-      return reply.code(400).send({ error: 'slug and title required' });
+    if (!body?.title?.trim()) {
+      return reply.code(400).send({ error: 'title required' });
     }
     try {
-      const project = await createProjectWithRepo(body, user.id);
+      const project = await createProjectWithRepo(
+        { ...body, title: body.title.trim() },
+        user.id,
+      );
       return reply.code(201).send(project);
     } catch (err) {
+      if (err instanceof ProjectSlugInvalidError) {
+        return reply.code(400).send({ error: err.message });
+      }
+      if (err instanceof ProjectSlugConflictError) {
+        return reply.code(409).send({ error: 'Slug already in use' });
+      }
       return reply
         .code(409)
         .send({ error: 'Could not create project', details: String(err) });

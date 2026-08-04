@@ -25,7 +25,7 @@ export function TaskEditFormView(props: Props) {
   return (
     <form
       onSubmit={(e) => void props.onSubmit(e)}
-      className="grid gap-3 rounded-xl border border-black/15 bg-white p-4"
+      className="grid gap-3 rounded-xl border border-separator bg-surface p-4"
     >
       <h3 className="font-medium">Edit task</h3>
       <TaskFieldInputs
@@ -43,7 +43,7 @@ export function TaskEditFormView(props: Props) {
         assigneeIds={props.assigneeIds}
         onChange={props.setAssigneeIds}
       />
-      {props.error && <p className="text-sm text-red-700">{props.error}</p>}
+      {props.error && <p className="text-sm text-danger">{props.error}</p>}
       <div className="flex gap-2">
         <Button type="submit" variant="primary">
           Save

@@ -35,7 +35,7 @@ export function UserCreateForm({ onCreated, onError }: Props) {
   return (
     <form
       onSubmit={(e) => void onCreate(e)}
-      className="grid gap-3 rounded-xl border border-black/10 bg-white/70 p-4 md:grid-cols-2"
+      className="grid gap-3 rounded-xl border border-separator bg-surface/70 p-4 md:grid-cols-2"
     >
       <UserFormFields form={form} setForm={setForm} />
       <Button type="submit" variant="primary" className="md:col-span-2">

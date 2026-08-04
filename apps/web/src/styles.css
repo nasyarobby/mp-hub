@@ -4,19 +4,70 @@
 :root {
   color-scheme: light;
   font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
-  --mp-ink: #14213d;
-  --mp-accent: #fca311;
-  --mp-paper: #e5e5e5;
-  --mp-bg: #f7f4ef;
+
+  /* Neon brand */
+  --mp-neon-cyan: #00e5ff;
+  --mp-neon-magenta: #ff2d95;
+  --mp-neon-lime: #39ff14;
+  --mp-neon-amber: #ffd600;
+  --mp-ink: #0a1628;
+  --mp-accent: var(--mp-neon-cyan);
+  --mp-paper: #e8f4f8;
+  --mp-bg: #f2f8fb;
+  --mp-bg-mid: #e6f1f7;
+  --mp-bg-end: #ebe6f4;
+  --mp-accent-glow: color-mix(in oklab, var(--mp-neon-cyan) 28%, transparent);
+  --mp-magenta-glow: color-mix(in oklab, var(--mp-neon-magenta) 16%, transparent);
+
+  /* HeroUI neon overrides (light) */
+  --accent: oklch(0.72 0.17 210);
+  --accent-foreground: oklch(0.98 0.01 210);
+  --focus: var(--accent);
+  --success: oklch(0.82 0.25 145);
+  --warning: oklch(0.88 0.18 100);
+  --danger: oklch(0.65 0.24 15);
+  --border: color-mix(in oklab, var(--mp-neon-cyan) 22%, oklch(0.9 0.01 220));
+  --separator: color-mix(in oklab, var(--mp-neon-cyan) 14%, oklch(0.92 0.01 220));
+  --link: oklch(0.55 0.16 210);
+}
+
+.dark,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --mp-ink: #e8fbff;
+  --mp-accent: var(--mp-neon-cyan);
+  --mp-paper: #141c2e;
+  --mp-bg: #05070f;
+  --mp-bg-mid: #0a1020;
+  --mp-bg-end: #10081a;
+  --mp-accent-glow: color-mix(in oklab, var(--mp-neon-cyan) 35%, transparent);
+  --mp-magenta-glow: color-mix(in oklab, var(--mp-neon-magenta) 28%, transparent);
+
+  /* HeroUI neon overrides (dark) */
+  --accent: oklch(0.82 0.18 205);
+  --accent-foreground: oklch(0.14 0.03 250);
+  --focus: var(--accent);
+  --success: oklch(0.86 0.27 145);
+  --warning: oklch(0.9 0.19 100);
+  --danger: oklch(0.7 0.24 15);
+  --border: color-mix(in oklab, var(--mp-neon-cyan) 30%, oklch(0.28 0.03 260));
+  --separator: color-mix(in oklab, var(--mp-neon-cyan) 18%, oklch(0.25 0.03 260));
+  --link: var(--mp-neon-cyan);
+  --surface: oklch(0.2 0.03 260);
+  --overlay: oklch(0.22 0.035 265);
+  --default: oklch(0.26 0.03 260);
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  color: var(--mp-ink);
-  background:
-    radial-gradient(circle at top left, rgba(252, 163, 17, 0.18), transparent 40%),
-    linear-gradient(160deg, #f7f4ef 0%, #ebe7df 55%, #e3ecec 100%);
+  color: var(--foreground);
+  background-color: var(--mp-bg);
+  background-image:
+    radial-gradient(circle at 12% 8%, var(--mp-accent-glow), transparent 42%),
+    radial-gradient(circle at 88% 0%, var(--mp-magenta-glow), transparent 38%),
+    linear-gradient(160deg, var(--mp-bg) 0%, var(--mp-bg-mid) 55%, var(--mp-bg-end) 100%);
 }
 
 #root {
@@ -26,4 +77,25 @@ body {
 a {
   color: inherit;
   text-decoration: none;
+}
+
+:focus-visible {
+  outline-color: var(--mp-neon-cyan);
+}
+
+.mp-neon-brand {
+  color: var(--mp-accent);
+}
+
+.mp-neon-active {
+  color: var(--mp-accent);
+  background: color-mix(in oklab, var(--mp-neon-cyan) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mp-neon-cyan) 45%, transparent);
+}
+
+.dark .mp-neon-active,
+[data-theme="dark"] .mp-neon-active {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--mp-neon-cyan) 55%, transparent),
+    0 0 16px color-mix(in oklab, var(--mp-neon-cyan) 25%, transparent);
 }

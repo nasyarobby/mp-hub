@@ -96,7 +96,7 @@ function TaskPanelView(props: {
         setTitle={props.setTitle}
         onCreate={props.onCreate}
       />
-      {props.error && <p className="text-sm text-red-700">{props.error}</p>}
+      {props.error && <p className="text-sm text-danger">{props.error}</p>}
       {props.editing && (
         <TaskEditForm
           projectId={props.projectId}

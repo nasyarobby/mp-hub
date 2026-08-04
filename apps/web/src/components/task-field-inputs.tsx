@@ -35,7 +35,7 @@ function StatusPriorityDue(props: Props) {
       <label className="grid gap-1 text-sm">
         Status
         <select
-          className="rounded-lg border border-black/15 px-3 py-2"
+          className="rounded-lg border border-separator bg-surface px-3 py-2"
           value={props.status}
           onChange={(e) => props.setStatus(e.target.value as TaskStatus)}
         >
@@ -49,7 +49,7 @@ function StatusPriorityDue(props: Props) {
       <label className="grid gap-1 text-sm">
         Priority
         <select
-          className="rounded-lg border border-black/15 px-3 py-2"
+          className="rounded-lg border border-separator bg-surface px-3 py-2"
           value={props.priority}
           onChange={(e) => props.setPriority(e.target.value as TaskPriority)}
         >

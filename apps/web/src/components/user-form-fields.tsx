@@ -47,7 +47,7 @@ function UserPasswordAndRole({ form, setForm }: Props) {
       <label className="flex flex-col gap-1 text-sm">
         <span>Role</span>
         <select
-          className="rounded-lg border border-black/15 bg-white px-3 py-2"
+          className="rounded-lg border border-separator bg-surface px-3 py-2"
           value={form.globalRole}
           onChange={(e) =>
             setForm({ ...form, globalRole: e.target.value as GlobalRole })

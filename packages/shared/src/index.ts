@@ -9,6 +9,8 @@ export type {
   Project,
   ProjectStatus,
   ProjectPriority,
+  ProjectTaskCounts,
+  ProjectListItem,
   CreateProjectInput,
   UpdateProjectInput,
 } from './types/project.types.js';

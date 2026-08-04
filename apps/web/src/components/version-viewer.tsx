@@ -19,8 +19,8 @@ export function VersionViewer({
 }: Props) {
   const v = bundle.version;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
-      <div className="max-h-[90vh] w-full max-w-3xl overflow-auto rounded-xl bg-white p-4 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-backdrop p-4 sm:items-center">
+      <div className="max-h-[90vh] w-full max-w-3xl overflow-auto rounded-xl bg-overlay p-4 text-overlay-foreground shadow-overlay">
         <VersionHeader version={v} onClose={onClose} />
         <VersionMarkdown title="project.md" content={bundle.projectMd} />
         <VersionMarkdown title="tasks.md" content={bundle.tasksMd} />
@@ -47,14 +47,14 @@ function VersionHeader(props: {
         <h3 className="text-lg font-semibold">
           Version v{v.version} ({v.gitTag})
         </h3>
-        <p className="text-sm text-black/55">
+        <p className="text-sm text-muted">
           {v.publishedAt}
           {v.message ? ` — ${v.message}` : ''}
         </p>
       </div>
       <button
         type="button"
-        className="rounded-md border border-black/15 px-2 py-1 text-sm"
+        className="rounded-md border border-separator px-2 py-1 text-sm"
         onClick={props.onClose}
       >
         Close
@@ -67,7 +67,7 @@ function VersionMarkdown(props: { title: string; content: string }) {
   return (
     <section className="mb-4 grid gap-1">
       <h4 className="text-sm font-medium">{props.title}</h4>
-      <pre className="max-h-64 overflow-auto rounded-lg border border-black/10 bg-black/[0.03] p-3 text-xs whitespace-pre-wrap">
+      <pre className="max-h-64 overflow-auto rounded-lg border border-separator bg-default p-3 text-xs whitespace-pre-wrap">
         {props.content}
       </pre>
     </section>
@@ -80,11 +80,11 @@ function VersionRestoreActions(props: {
   onRestoreAndPublish: () => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-2 border-t border-black/10 pt-3">
+    <div className="flex flex-wrap gap-2 border-t border-separator pt-3">
       <button
         type="button"
         disabled={props.busy}
-        className="rounded-md border border-black/15 px-3 py-2 text-sm disabled:opacity-50"
+        className="rounded-md border border-separator px-3 py-2 text-sm disabled:opacity-50"
         onClick={props.onRestoreDraft}
       >
         Restore to draft
@@ -92,7 +92,7 @@ function VersionRestoreActions(props: {
       <button
         type="button"
         disabled={props.busy}
-        className="rounded-md bg-[var(--mp-ink)] px-3 py-2 text-sm text-white disabled:opacity-50"
+        className="rounded-md bg-foreground px-3 py-2 text-sm text-background disabled:opacity-50"
         onClick={props.onRestoreAndPublish}
       >
         Restore & publish new version

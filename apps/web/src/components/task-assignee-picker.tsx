@@ -29,7 +29,7 @@ export function TaskAssigneePicker({ members, assigneeIds, onChange }: Props) {
         </label>
       ))}
       {members.length === 0 && (
-        <p className="text-black/55">No members on this project.</p>
+        <p className="text-muted">No members on this project.</p>
       )}
     </fieldset>
   );

@@ -19,9 +19,21 @@ export type Project = {
   updatedAt: string;
 };
 
+export type ProjectTaskCounts = {
+  total: number;
+  todo: number;
+  doing: number;
+  blocked: number;
+  done: number;
+};
+
+export type ProjectListItem = Project & {
+  taskCounts: ProjectTaskCounts;
+};
+
 export type CreateProjectInput = {
-  slug: string;
   title: string;
+  slug?: string;
   status?: ProjectStatus;
 };
 

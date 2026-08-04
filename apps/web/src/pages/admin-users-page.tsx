@@ -27,10 +27,10 @@ export function AdminUsersPage() {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold">Users</h1>
-        <p className="text-black/60">Admin user management.</p>
+        <p className="text-muted">Admin user management.</p>
       </div>
       <UserCreateForm onCreated={() => void load()} onError={setError} />
-      {error && <p className="text-sm text-red-700">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
       <UserList items={items} />
     </div>
   );
@@ -42,7 +42,7 @@ function UserList({ items }: { items: User[] }) {
       {items.map((u) => (
         <li
           key={u.id}
-          className="rounded-lg border border-black/10 bg-white/80 px-3 py-2 text-sm"
+          className="rounded-lg border border-separator bg-surface/80 px-3 py-2 text-sm"
         >
           <strong>{u.username}</strong> · {u.email} · {u.globalRole}
         </li>
