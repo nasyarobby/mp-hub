@@ -76,6 +76,32 @@ function flattenTasks(root: TaskPlanTreeNode): TaskPlanTreeTaskNode[] {
   return root.children.flatMap(flattenTasks);
 }
 
+/** Earliest start and latest end among all descendant tasks (any depth). */
+function computeGroupDateSpan(
+  group: TaskPlanTreeGroupNode,
+): { startDate: string; endDate: string } | null {
+  const dated = flattenTasks(group).filter((t) => {
+    if (!t.startDate || !t.endDate) return false;
+    return (
+      Number.isFinite(startOfDate(t.startDate)) &&
+      Number.isFinite(startOfDate(t.endDate))
+    );
+  });
+  if (dated.length === 0) return null;
+
+  let earliest = dated[0]!;
+  let latest = dated[0]!;
+  for (const t of dated) {
+    if (startOfDate(t.startDate!) < startOfDate(earliest.startDate!)) {
+      earliest = t;
+    }
+    if (startOfDate(t.endDate!) > startOfDate(latest.endDate!)) {
+      latest = t;
+    }
+  }
+  return { startDate: earliest.startDate!, endDate: latest.endDate! };
+}
+
 function IconButton({
   label,
   onClick,
@@ -97,7 +123,7 @@ function IconButton({
         'inline-flex items-center justify-center rounded-md border p-1',
         danger
           ? 'border-danger bg-danger/5 text-danger hover:bg-danger/10'
-          : 'border-separator bg-surface text-muted hover:bg-default/5 hover:text-default',
+          : 'border-separator bg-surface text-muted hover:bg-default/5 hover:text-foreground',
       ].join(' ')}
     >
       {children}
@@ -271,7 +297,7 @@ export function ProjectTasksGantt({
         <div className="flex items-center gap-2">
           {plan && (
             <p className="text-sm text-muted">
-              Root: <span className="font-medium text-default">{plan.title}</span>
+              Root: <span className="font-medium text-foreground">{plan.title}</span>
             </p>
           )}
           {canManage && (
@@ -369,6 +395,7 @@ function renderTree({
   const hasChildren = isGroup && node.children.length > 0;
   const isCollapsed = isGroup && Boolean(collapsedIds[node.id]);
   const dropActive = organizing && isGroup && dragOverGroupId === node.id;
+  const groupSpan = isGroup ? computeGroupDateSpan(node) : null;
 
   rows.push(
     <div
@@ -429,7 +456,7 @@ function renderTree({
               aria-label={isCollapsed ? 'Expand group' : 'Collapse group'}
               aria-expanded={!isCollapsed}
               onClick={() => onToggleCollapsed(node.id)}
-              className="inline-flex shrink-0 items-center justify-center rounded p-0.5 text-muted hover:bg-default/5 hover:text-default"
+              className="inline-flex shrink-0 items-center justify-center rounded p-0.5 text-muted hover:bg-default/5 hover:text-foreground"
             >
               {isCollapsed ? (
                 <ChevronRightIcon className="h-4 w-4" />
@@ -475,19 +502,27 @@ function renderTree({
         )}
 
         {isGroup && (
-          <FolderIcon className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+          <FolderIcon
+            className="h-4 w-4 shrink-0 text-foreground"
+            aria-hidden
+          />
         )}
 
         <div
           className={[
             'min-w-0 truncate',
-            isGroup ? 'font-medium text-default' : 'text-sm text-muted',
+            isGroup ? 'font-medium text-foreground' : 'text-sm text-muted',
           ].join(' ')}
         >
           {node.title}
           {node.kind === 'task' && node.startDate && node.endDate && (
             <span className="ml-2 text-xs text-muted">
               {node.startDate} → {node.endDate}
+            </span>
+          )}
+          {isGroup && groupSpan && (
+            <span className="ml-2 text-xs text-muted">
+              {groupSpan.startDate} → {groupSpan.endDate}
             </span>
           )}
         </div>
@@ -536,8 +571,23 @@ function renderTree({
           timeline &&
           node.startDate &&
           node.endDate && (
-            <TaskBar task={node} timeline={timeline} />
+            <TimelineBar
+              startDate={node.startDate}
+              endDate={node.endDate}
+              timeline={timeline}
+              barClassName={getBarClass(node.status)}
+              title={`${node.title}\n${node.startDate} → ${node.endDate}`}
+            />
           )}
+        {isGroup && timeline && groupSpan && (
+          <TimelineBar
+            startDate={groupSpan.startDate}
+            endDate={groupSpan.endDate}
+            timeline={timeline}
+            barClassName="bg-foreground/25 ring-1 ring-inset ring-foreground/30"
+            title={`${node.title}\n${groupSpan.startDate} → ${groupSpan.endDate}`}
+          />
+        )}
       </div>
     </div>,
   );
@@ -567,15 +617,21 @@ function renderTree({
   return rows;
 }
 
-function TaskBar({
-  task,
+function TimelineBar({
+  startDate,
+  endDate,
   timeline,
+  barClassName,
+  title,
 }: {
-  task: TaskPlanTreeTaskNode;
+  startDate: string;
+  endDate: string;
   timeline: { rangeStartMs: number; totalDays: number };
+  barClassName: string;
+  title: string;
 }) {
-  const startMs = startOfDate(task.startDate ?? '');
-  const endMs = startOfDate(task.endDate ?? '');
+  const startMs = startOfDate(startDate);
+  const endMs = startOfDate(endDate);
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return null;
 
   const startOffsetDays = Math.max(0, diffDays(timeline.rangeStartMs, startMs));
@@ -592,12 +648,12 @@ function TaskBar({
 
   return (
     <div
-      className={`absolute top-1.5 bottom-1.5 rounded-md ${getBarClass(task.status)}`}
+      className={`absolute top-1.5 bottom-1.5 rounded-md ${barClassName}`}
       style={{
         left: `${safeLeft}%`,
         width: `${safeWidth}%`,
       }}
-      title={`${task.title}\n${task.startDate ?? ''} → ${task.endDate ?? ''}`}
+      title={title}
     />
   );
 }
