@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
+import {
+  Bars3Icon,
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  FolderIcon,
+  PencilSquareIcon,
+  PlusIcon,
+  TrashIcon,
+} from '@heroicons/react/24/outline';
 import type { TaskStatus } from '@mp/shared';
 import { api } from '../lib/api.js';
 
@@ -26,8 +36,16 @@ type TaskPlanResponse = {
   root: TaskPlanTreeGroupNode;
 };
 
+type TimelineRange = {
+  rangeStartMs: number;
+  rangeEndMs: number;
+  totalDays: number;
+};
+
 const GROUP_DRAG_TYPE = 'application/x-mp-group';
 const TASK_DRAG_TYPE = 'application/x-mp-task';
+const LABEL_COL_PX = 360;
+const DEPTH_INDENT_PX = 22;
 
 function getBarClass(status: TaskStatus): string {
   switch (status) {
@@ -58,18 +76,53 @@ function flattenTasks(root: TaskPlanTreeNode): TaskPlanTreeTaskNode[] {
   return root.children.flatMap(flattenTasks);
 }
 
+function IconButton({
+  label,
+  onClick,
+  children,
+  danger = false,
+}: {
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
+  danger?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+      className={[
+        'inline-flex items-center justify-center rounded-md border p-1',
+        danger
+          ? 'border-danger bg-danger/5 text-danger hover:bg-danger/10'
+          : 'border-separator bg-surface text-muted hover:bg-default/5 hover:text-default',
+      ].join(' ')}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function ProjectTasksGantt({
   projectId,
   dataRevision = 0,
+  canManage = false,
 }: {
   projectId: string;
   /** Bumped when tasks are created/updated/reordered so the plan refreshes. */
   dataRevision?: number;
+  canManage?: boolean;
 }) {
   const [plan, setPlan] = useState<TaskPlanTreeGroupNode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mutationRevision, setMutationRevision] = useState(0);
   const [dragOverGroupId, setDragOverGroupId] = useState<string | null>(null);
+  const [organizing, setOrganizing] = useState(false);
+  const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
+
+  const isOrganizing = canManage && organizing;
 
   async function bumpAndRefetch() {
     setMutationRevision((n) => n + 1);
@@ -144,6 +197,13 @@ export function ProjectTasksGantt({
     }
   }
 
+  function toggleCollapsed(groupId: string) {
+    setCollapsedIds((prev) => ({
+      ...prev,
+      [groupId]: !prev[groupId],
+    }));
+  }
+
   useEffect(() => {
     let cancelled = false;
     setError(null);
@@ -162,6 +222,10 @@ export function ProjectTasksGantt({
     };
   }, [projectId, dataRevision, mutationRevision]);
 
+  useEffect(() => {
+    if (!canManage) setOrganizing(false);
+  }, [canManage]);
+
   const datedTasks = useMemo(() => {
     if (!plan) return [];
     return flattenTasks(plan).filter((t) => {
@@ -173,7 +237,7 @@ export function ProjectTasksGantt({
     });
   }, [plan]);
 
-  const timeline = useMemo(() => {
+  const timeline = useMemo((): TimelineRange | null => {
     const tasks = datedTasks;
     if (tasks.length === 0) return null;
 
@@ -204,11 +268,25 @@ export function ProjectTasksGantt({
           <span className="inline-flex h-2.5 w-2.5 rounded-full bg-foreground/80" />
           <h2 className="text-lg font-medium">Gantt plan</h2>
         </div>
-        {plan && (
-          <p className="text-sm text-muted">
-            Root: <span className="font-medium text-default">{plan.title}</span>
-          </p>
-        )}
+        <div className="flex items-center gap-2">
+          {plan && (
+            <p className="text-sm text-muted">
+              Root: <span className="font-medium text-default">{plan.title}</span>
+            </p>
+          )}
+          {canManage && (
+            <IconButton
+              label={isOrganizing ? 'Done organizing' : 'Organize groups'}
+              onClick={() => setOrganizing((v) => !v)}
+            >
+              {isOrganizing ? (
+                <CheckIcon className="h-4 w-4" />
+              ) : (
+                <PencilSquareIcon className="h-4 w-4" />
+              )}
+            </IconButton>
+          )}
+        </div>
       </div>
 
       {error && <p className="text-sm text-danger">{error}</p>}
@@ -221,12 +299,12 @@ export function ProjectTasksGantt({
         </p>
       )}
 
-      {plan && timeline && (
+      {plan && (
         <div className="overflow-auto rounded-xl border border-separator bg-surface">
           <div className="min-w-[860px]">
             <div
               className="grid gap-x-3 gap-y-1 border-b border-separator px-3 py-2 text-sm text-muted"
-              style={{ gridTemplateColumns: '320px 1fr' }}
+              style={{ gridTemplateColumns: `${LABEL_COL_PX}px 1fr` }}
             >
               <div>Group / Task</div>
               <div>Timeline</div>
@@ -237,8 +315,11 @@ export function ProjectTasksGantt({
                 node: plan,
                 depth: 0,
                 timeline,
+                organizing: isOrganizing,
+                collapsedIds,
                 dragOverGroupId,
                 setDragOverGroupId,
+                onToggleCollapsed: toggleCollapsed,
                 onCreateGroup: createGroup,
                 onRenameGroup: renameGroup,
                 onDeleteGroup: deleteGroup,
@@ -257,8 +338,11 @@ function renderTree({
   node,
   depth,
   timeline,
+  organizing,
+  collapsedIds,
   dragOverGroupId,
   setDragOverGroupId,
+  onToggleCollapsed,
   onCreateGroup,
   onRenameGroup,
   onDeleteGroup,
@@ -267,9 +351,12 @@ function renderTree({
 }: {
   node: TaskPlanTreeNode;
   depth: number;
-  timeline: { rangeStartMs: number; rangeEndMs: number; totalDays: number };
+  timeline: TimelineRange | null;
+  organizing: boolean;
+  collapsedIds: Record<string, boolean>;
   dragOverGroupId: string | null;
   setDragOverGroupId: (id: string | null) => void;
+  onToggleCollapsed: (groupId: string) => void;
   onCreateGroup: (parentGroupId: string | null) => Promise<void>;
   onRenameGroup: (groupId: string, currentTitle: string) => Promise<void>;
   onDeleteGroup: (groupId: string) => Promise<void>;
@@ -279,18 +366,24 @@ function renderTree({
   const rows: ReactElement[] = [];
   const isGroup = node.kind === 'group';
   const isRoot = node.kind === 'group' && node.id === 'root';
+  const hasChildren = isGroup && node.children.length > 0;
+  const isCollapsed = isGroup && Boolean(collapsedIds[node.id]);
+  const dropActive = organizing && isGroup && dragOverGroupId === node.id;
 
   rows.push(
     <div
       key={node.id}
-      className={`grid items-start gap-x-3 py-1 ${
-        node.kind === 'group' && dragOverGroupId === node.id
-          ? 'bg-default/5'
-          : ''
-      }`}
-      style={{ gridTemplateColumns: '320px 1fr' }}
+      className={[
+        'grid items-center gap-x-3 py-1',
+        isGroup ? 'rounded-md' : '',
+        dropActive ? 'bg-default/5 ring-1 ring-separator' : '',
+        isGroup && !dropActive ? 'bg-default/[0.03]' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      style={{ gridTemplateColumns: `${LABEL_COL_PX}px 1fr` }}
       onDragOver={
-        node.kind === 'group'
+        organizing && isGroup
           ? (e) => {
               e.preventDefault();
               setDragOverGroupId(node.id);
@@ -299,12 +392,12 @@ function renderTree({
           : undefined
       }
       onDragLeave={
-        node.kind === 'group'
+        organizing && isGroup
           ? () => setDragOverGroupId(null)
           : undefined
       }
       onDrop={
-        node.kind === 'group'
+        organizing && isGroup
           ? (e) => {
               e.preventDefault();
               setDragOverGroupId(null);
@@ -313,10 +406,7 @@ function renderTree({
               const droppedTaskId = e.dataTransfer.getData(TASK_DRAG_TYPE);
 
               if (droppedGroupId) {
-                void onMoveGroup(
-                  droppedGroupId,
-                  isRoot ? null : node.id,
-                );
+                void onMoveGroup(droppedGroupId, isRoot ? null : node.id);
                 return;
               }
 
@@ -327,69 +417,114 @@ function renderTree({
           : undefined
       }
     >
-      <div className="flex items-center gap-2">
-        <div style={{ paddingLeft: depth * 14 }} />
-        <div className="flex flex-wrap items-center gap-2">
-          {node.kind === 'group' && !isRoot && (
-            <span
-              draggable
-              onDragStart={(e) => {
-                e.dataTransfer.setData(GROUP_DRAG_TYPE, node.id);
-                e.dataTransfer.effectAllowed = 'move';
-              }}
-              className="cursor-grab rounded border border-separator bg-surface px-1 text-xs text-muted active:cursor-grabbing"
-              title="Drag to move group"
+      <div
+        className="flex min-w-0 items-center gap-1.5"
+        style={{ paddingLeft: depth * DEPTH_INDENT_PX }}
+      >
+        {isGroup ? (
+          hasChildren ? (
+            <button
+              type="button"
+              title={isCollapsed ? 'Expand group' : 'Collapse group'}
+              aria-label={isCollapsed ? 'Expand group' : 'Collapse group'}
+              aria-expanded={!isCollapsed}
+              onClick={() => onToggleCollapsed(node.id)}
+              className="inline-flex shrink-0 items-center justify-center rounded p-0.5 text-muted hover:bg-default/5 hover:text-default"
             >
-              ::
+              {isCollapsed ? (
+                <ChevronRightIcon className="h-4 w-4" />
+              ) : (
+                <ChevronDownIcon className="h-4 w-4" />
+              )}
+            </button>
+          ) : (
+            <span className="inline-flex h-5 w-5 shrink-0" aria-hidden />
+          )
+        ) : (
+          <span className="inline-flex h-5 w-5 shrink-0" aria-hidden />
+        )}
+
+        {organizing && isGroup && !isRoot && (
+          <span
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.setData(GROUP_DRAG_TYPE, node.id);
+              e.dataTransfer.effectAllowed = 'move';
+            }}
+            className="inline-flex shrink-0 cursor-grab items-center rounded border border-separator bg-surface p-0.5 text-muted active:cursor-grabbing"
+            title="Drag to move group"
+            aria-label="Drag to move group"
+          >
+            <Bars3Icon className="h-4 w-4" />
+          </span>
+        )}
+
+        {organizing && node.kind === 'task' && (
+          <span
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.setData(TASK_DRAG_TYPE, node.id);
+              e.dataTransfer.effectAllowed = 'move';
+            }}
+            className="inline-flex shrink-0 cursor-grab items-center rounded border border-separator bg-surface p-0.5 text-muted active:cursor-grabbing"
+            title="Drag to move task to another group"
+            aria-label="Drag to move task to another group"
+          >
+            <Bars3Icon className="h-4 w-4" />
+          </span>
+        )}
+
+        {isGroup && (
+          <FolderIcon className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+        )}
+
+        <div
+          className={[
+            'min-w-0 truncate',
+            isGroup ? 'font-medium text-default' : 'text-sm text-muted',
+          ].join(' ')}
+        >
+          {node.title}
+          {node.kind === 'task' && node.startDate && node.endDate && (
+            <span className="ml-2 text-xs text-muted">
+              {node.startDate} → {node.endDate}
             </span>
           )}
-          <div className={isGroup ? 'font-medium' : ''}>
-            {node.title}
-            {node.kind === 'task' && node.startDate && node.endDate && (
-              <span className="ml-2 text-xs text-muted">
-                {node.startDate} → {node.endDate}
-              </span>
+        </div>
+
+        {organizing && isGroup && (
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            <IconButton
+              label="Add subgroup"
+              onClick={() => void onCreateGroup(isRoot ? null : node.id)}
+            >
+              <PlusIcon className="h-3.5 w-3.5" />
+            </IconButton>
+            {!isRoot && (
+              <>
+                <IconButton
+                  label="Rename group"
+                  onClick={() => void onRenameGroup(node.id, node.title)}
+                >
+                  <PencilSquareIcon className="h-3.5 w-3.5" />
+                </IconButton>
+                <IconButton
+                  label="Delete group"
+                  danger
+                  onClick={() => void onDeleteGroup(node.id)}
+                >
+                  <TrashIcon className="h-3.5 w-3.5" />
+                </IconButton>
+              </>
             )}
           </div>
-
-          {node.kind === 'group' && (
-            <div className="ml-auto flex items-center gap-2">
-              <button
-                type="button"
-                className="rounded border border-separator bg-surface px-2 py-0.5 text-xs hover:bg-default/5"
-                onClick={() =>
-                  void onCreateGroup(isRoot ? null : node.id)
-                }
-              >
-                Add
-              </button>
-              {!isRoot && (
-                <>
-                  <button
-                    type="button"
-                    className="rounded border border-separator bg-surface px-2 py-0.5 text-xs hover:bg-default/5"
-                    onClick={() => void onRenameGroup(node.id, node.title)}
-                  >
-                    Rename
-                  </button>
-                  <button
-                    type="button"
-                    className="rounded border border-danger bg-danger/5 px-2 py-0.5 text-xs text-danger hover:bg-danger/10"
-                    onClick={() => void onDeleteGroup(node.id)}
-                  >
-                    Delete
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-        </div>
+        )}
       </div>
       <div
         className="relative h-7 rounded-md bg-default/10"
-        draggable={node.kind === 'task'}
+        draggable={organizing && node.kind === 'task'}
         onDragStart={
-          node.kind === 'task'
+          organizing && node.kind === 'task'
             ? (e) => {
                 e.dataTransfer.setData(TASK_DRAG_TYPE, node.id);
                 e.dataTransfer.effectAllowed = 'move';
@@ -397,25 +532,28 @@ function renderTree({
             : undefined
         }
       >
-        {node.kind === 'task' && node.startDate && node.endDate && (
-          <TaskBar
-            task={node}
-            timeline={timeline}
-          />
-        )}
+        {node.kind === 'task' &&
+          timeline &&
+          node.startDate &&
+          node.endDate && (
+            <TaskBar task={node} timeline={timeline} />
+          )}
       </div>
     </div>,
   );
 
-  if (node.kind === 'group') {
+  if (isGroup && !isCollapsed) {
     for (const child of node.children) {
       rows.push(
         ...renderTree({
           node: child,
           depth: depth + 1,
           timeline,
+          organizing,
+          collapsedIds,
           dragOverGroupId,
           setDragOverGroupId,
+          onToggleCollapsed,
           onCreateGroup,
           onRenameGroup,
           onDeleteGroup,
@@ -463,4 +601,3 @@ function TaskBar({
     />
   );
 }
-

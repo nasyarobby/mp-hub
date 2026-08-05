@@ -51,7 +51,11 @@ export function ProjectDetailPage() {
         dataRevision={state.dataRevision}
         onTasksChanged={() => setTasksRevision((n) => n + 1)}
       />
-      <ProjectTasksGantt projectId={projectId} dataRevision={tasksRevision} />
+      <ProjectTasksGantt
+        projectId={projectId}
+        dataRevision={tasksRevision}
+        canManage={canManage}
+      />
       <ProjectTimeline
         projectId={projectId}
         versions={state.versions}
