@@ -1,19 +1,18 @@
-# MP Project Hub
+# mp-project
 
-pnpm monorepo for a small-team multi-project hub.
+Multi-project hub for a small team: plans and tasks in git-backed markdown, metadata in PostgreSQL.
 
-- **apps/api** — Fastify API, Knex + PostgreSQL, git-backed project docs/tasks
-- **apps/web** — React + Vite + HeroUI + Heroicons
-- **packages/shared** — shared TypeScript types and constants
+| Path | Role |
+|------|------|
+| `apps/api` | Fastify API (Knex, sessions, git repos) |
+| `apps/web` | React + Vite UI (HeroUI) |
+| `packages/shared` | Shared types and constants |
 
-## Prerequisites
+## Requirements
 
-- Node.js 22+
-- pnpm 10+
-- Docker (for PostgreSQL)
-- Git (for project repositories)
+Node 22+, pnpm 10+, Docker (Postgres), Git.
 
-## Setup
+## First run
 
 ```bash
 cp .env.example .env
@@ -24,33 +23,28 @@ pnpm db:migrate
 pnpm db:seed
 ```
 
-Default admin (from `.env`):
+Seed admin uses `ADMIN_USERNAME` / `ADMIN_PASSWORD` in `.env` (defaults `admin` / `admin123456`).
 
-- username: `admin`
-- password: `admin123456`
-
-## Development
+## Dev
 
 ```bash
 pnpm dev
 ```
 
-- Web: http://localhost:5173 (Vite proxies `/api` → API)
-- API: http://localhost:3000
+Web: http://localhost:5173 (proxies `/api` to the API). API: http://localhost:3000.
 
-## Production-style serve
-
-Build the SPA and run the API (serves `apps/web/dist` via `@fastify/static` when present):
+## Build and run
 
 ```bash
 pnpm build
 pnpm start
 ```
 
-Open http://localhost:3000
+Single process on http://localhost:3000 serves the API and the built SPA from `apps/web/dist`.
 
-## Notes
+## Where data lives
 
-- Project content lives under `GIT_REPOS_ROOT` (default `./data/repos`)
-- Task assignees are comma-separated user ids in `tasks.md`
-- Publish creates Git tag `vN` and a `project_versions` row
+- Postgres: users, projects, members, version records.
+- `GIT_REPOS_ROOT` (default `./data/repos`): per-project git repos; plan and `tasks.md` content.
+- Publish snapshots the repo with tag `vN` and records a `project_versions` row.
+- Task assignees in `tasks.md` are comma-separated user ids.
