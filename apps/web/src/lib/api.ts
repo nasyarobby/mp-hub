@@ -11,13 +11,16 @@ export async function api<T>(
   path: string,
   init?: RequestInit,
 ): Promise<T> {
+  const headers = new Headers(init?.headers);
+  // Fastify rejects empty bodies when Content-Type is application/json
+  // (DELETE/GET with no body). Only set it when we actually send JSON.
+  if (init?.body != null && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
   const res = await fetch(path, {
     ...init,
     credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
+    headers,
   });
   if (!res.ok) {
     throw new Error(await parseError(res));

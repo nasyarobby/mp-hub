@@ -7,6 +7,7 @@ import { ProjectsPage } from './pages/projects-page.js';
 import { ProjectDetailPage } from './pages/project-detail-page.js';
 import { ProjectMembersEditPage } from './pages/project-members-edit-page.js';
 import { ProjectPlanEditPage } from './pages/project-plan-edit-page.js';
+import { ProjectTasksEditPage } from './pages/project-tasks-edit-page.js';
 import { AdminUsersPage } from './pages/admin-users-page.js';
 
 function Protected({ children }: { children: React.ReactNode }) {
@@ -40,6 +41,10 @@ export function App() {
                     <Route
                       path="/projects/:projectId/edit"
                       element={<ProjectPlanEditPage />}
+                    />
+                    <Route
+                      path="/projects/:projectId/tasks/edit"
+                      element={<ProjectTasksEditPage />}
                     />
                     <Route path="/admin/users" element={<AdminUsersPage />} />
                   </Routes>

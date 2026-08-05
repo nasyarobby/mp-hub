@@ -1,4 +1,5 @@
 import { FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { CheckCircleIcon } from '@heroicons/react/24/outline';
 import type { ProjectMember, Task, TaskStatus } from '@mp/shared';
 import { TASK_STATUSES } from '@mp/shared';
@@ -69,9 +70,17 @@ type ViewProps = {
 function TaskPanelView(props: ViewProps) {
   return (
     <section className="grid gap-4">
-      <div className="flex items-center gap-2">
-        <CheckCircleIcon className="h-5 w-5" />
-        <h2 className="text-lg font-medium">Tasks</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <CheckCircleIcon className="h-5 w-5" />
+          <h2 className="text-lg font-medium">Tasks</h2>
+        </div>
+        <Link
+          to={`/projects/${props.projectId}/tasks/edit`}
+          className="inline-flex items-center rounded-lg border border-separator bg-surface px-3 py-2 text-sm hover:border-border"
+        >
+          Edit tasks.md
+        </Link>
       </div>
       <TaskCreateRow
         title={props.title}

@@ -2,7 +2,11 @@ import type { FastifyInstance } from 'fastify';
 import type { PublishProjectInput } from '@mp/shared';
 import { PROJECT_MD_FILENAME, TASKS_MD_FILENAME } from '@mp/shared';
 import { requireAuth } from '../auth/guards.js';
-import { canManageProject, canViewProject } from '../auth/project-access.js';
+import {
+  canEditTasks,
+  canManageProject,
+  canViewProject,
+} from '../auth/project-access.js';
 import {
   findProjectById,
   updateProjectMeta,
@@ -30,6 +34,12 @@ export function registerProjectDocuments(app: FastifyInstance): void {
 }
 
 function registerDocumentRoutes(app: FastifyInstance): void {
+  registerProjectMdRoutes(app);
+  registerTasksMdRoutes(app);
+  registerWorkingTreeRoute(app);
+}
+
+function registerProjectMdRoutes(app: FastifyInstance): void {
   app.get<{ Params: { projectId: string } }>(
     '/:projectId/document',
     async (request, reply) => {
@@ -69,8 +79,47 @@ function registerDocumentRoutes(app: FastifyInstance): void {
       return { ok: true };
     },
   );
+}
 
-  registerWorkingTreeRoute(app);
+function registerTasksMdRoutes(app: FastifyInstance): void {
+  app.get<{ Params: { projectId: string } }>(
+    '/:projectId/tasks-document',
+    async (request, reply) => {
+      const user = requireAuth(request, reply);
+      if (!user) return;
+      const project = await findProjectById(request.params.projectId);
+      if (!project) return reply.code(404).send({ error: 'Not found' });
+      if (!(await canViewProject(user, project.id))) {
+        return reply.code(403).send({ error: 'Forbidden' });
+      }
+      const content = await readWorkingFile(project.repoPath, TASKS_MD_FILENAME);
+      return { content };
+    },
+  );
+
+  app.put<{ Params: { projectId: string }; Body: { content: string } }>(
+    '/:projectId/tasks-document',
+    async (request, reply) => {
+      const user = requireAuth(request, reply);
+      if (!user) return;
+      const project = await findProjectById(request.params.projectId);
+      if (!project) return reply.code(404).send({ error: 'Not found' });
+      if (!(await canEditTasks(user, project.id))) {
+        return reply.code(403).send({ error: 'Forbidden' });
+      }
+      if (typeof request.body?.content !== 'string') {
+        return reply.code(400).send({ error: 'content required' });
+      }
+      await withProjectLock(project.id, async () => {
+        await writeWorkingFile(
+          project.repoPath,
+          TASKS_MD_FILENAME,
+          request.body.content,
+        );
+      });
+      return { ok: true };
+    },
+  );
 }
 
 function registerWorkingTreeRoute(app: FastifyInstance): void {
