@@ -5,13 +5,11 @@ import { requireAuth } from '../auth/guards.js';
 import { canViewProject } from '../auth/project-access.js';
 import { findProjectById } from '../repositories/projects.repository.js';
 import { findVersion } from '../repositories/versions.repository.js';
-import { readWorkingFile, showFileAtTag } from '../services/git-repo.js';
-import {
-  parseTaskPlanMarkdown,
-  parseTasksMarkdown,
-} from '../services/tasks-parse.js';
+import { showFileAtTag } from '../services/git-repo.js';
+import { parseTasksMarkdown } from '../services/tasks-parse.js';
 import {
   getProjectTask,
+  getProjectTaskPlan,
   listProjectTasks,
 } from '../services/tasks-service.js';
 
@@ -44,6 +42,12 @@ function registerVersionedTasks(app: FastifyInstance): void {
 }
 
 function registerListAndGet(app: FastifyInstance): void {
+  registerTaskList(app);
+  registerTaskPlan(app);
+  registerTaskGet(app);
+}
+
+function registerTaskList(app: FastifyInstance): void {
   app.get<{
     Params: { projectId: string };
     Querystring: { status?: string };
@@ -59,7 +63,9 @@ function registerListAndGet(app: FastifyInstance): void {
     const items = await listProjectTasks(project.id, project.repoPath, status);
     return { items };
   });
+}
 
+function registerTaskPlan(app: FastifyInstance): void {
   app.get<{ Params: { projectId: string } }>(
     '/plan',
     async (request, reply) => {
@@ -70,14 +76,13 @@ function registerListAndGet(app: FastifyInstance): void {
       if (!(await canViewProject(user, project.id))) {
         return reply.code(403).send({ error: 'Forbidden' });
       }
-
-      const md = await readWorkingFile(project.repoPath, TASKS_MD_FILENAME);
-      const plan = parseTaskPlanMarkdown(md);
-      const root = buildTaskPlanTree(project.title, plan);
-      return { root };
+      const plan = await getProjectTaskPlan(project.id, project.repoPath);
+      return { root: buildTaskPlanTree(project.title, plan) };
     },
   );
+}
 
+function registerTaskGet(app: FastifyInstance): void {
   app.get<{ Params: { projectId: string; taskId: string } }>(
     '/:taskId',
     async (request, reply) => {
@@ -88,7 +93,11 @@ function registerListAndGet(app: FastifyInstance): void {
       if (!(await canViewProject(user, project.id))) {
         return reply.code(403).send({ error: 'Forbidden' });
       }
-      const task = await getProjectTask(project.repoPath, request.params.taskId);
+      const task = await getProjectTask(
+        project.id,
+        project.repoPath,
+        request.params.taskId,
+      );
       if (!task) return reply.code(404).send({ error: 'Task not found' });
       return task;
     },

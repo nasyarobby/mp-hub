@@ -11,13 +11,15 @@ import { canDeleteTask, canEditTasks } from '../auth/project-access.js';
 import { findProjectById } from '../repositories/projects.repository.js';
 import {
   createProjectTask,
-  createProjectTaskGroup,
   deleteProjectTask,
-  deleteProjectTaskGroup,
   reorderProjectTasks,
-  updateProjectTaskGroup,
   updateProjectTask,
 } from '../services/tasks-service.js';
+import {
+  createProjectTaskGroup,
+  deleteProjectTaskGroup,
+  updateProjectTaskGroup,
+} from '../services/tasks-groups-service.js';
 
 export function registerTaskWrites(app: FastifyInstance): void {
   registerCreate(app);
@@ -84,6 +86,12 @@ function registerReorder(app: FastifyInstance): void {
 }
 
 function registerGroups(app: FastifyInstance): void {
+  registerGroupCreate(app);
+  registerGroupUpdate(app);
+  registerGroupDelete(app);
+}
+
+function registerGroupCreate(app: FastifyInstance): void {
   app.post<{
     Params: { projectId: string };
     Body: { title: string; parentGroupId?: string | null };
@@ -108,7 +116,9 @@ function registerGroups(app: FastifyInstance): void {
       return reply.code(400).send({ error: String(err) });
     }
   });
+}
 
+function registerGroupUpdate(app: FastifyInstance): void {
   app.patch<{
     Params: { projectId: string; groupId: string };
     Body: { title?: string; parentGroupId?: string | null };
@@ -121,7 +131,7 @@ function registerGroups(app: FastifyInstance): void {
       return reply.code(403).send({ error: 'Forbidden' });
     }
     try {
-      const group = await updateProjectTaskGroup(
+      return await updateProjectTaskGroup(
         project.id,
         project.repoPath,
         request.params.groupId,
@@ -130,12 +140,13 @@ function registerGroups(app: FastifyInstance): void {
           parentGroupId: request.body?.parentGroupId,
         },
       );
-      return group;
     } catch (err) {
       return reply.code(400).send({ error: String(err) });
     }
   });
+}
 
+function registerGroupDelete(app: FastifyInstance): void {
   app.delete<{
     Params: { projectId: string; groupId: string };
   }>('/groups/:groupId', async (request, reply) => {

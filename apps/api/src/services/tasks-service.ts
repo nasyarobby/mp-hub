@@ -9,48 +9,37 @@ import {
   parseProjectMarkdown,
   PROJECT_MD_FILENAME,
   TASK_STATUSES,
-  TASKS_MD_FILENAME,
 } from '@mp/shared';
 import { ulid } from 'ulid';
 import { areAllMembers } from '../repositories/members.repository.js';
-import { readWorkingFile, writeWorkingFile } from './git-repo.js';
+import { readWorkingFile } from './git-repo.js';
 import { withProjectLock } from './project-lock.js';
-import {
-  parseTaskPlanMarkdown,
-  type TaskPlan,
-  type TaskGroup,
-} from './tasks-parse.js';
-import { serializeTaskPlanMarkdown } from './tasks-serialize.js';
-
-async function loadTaskPlan(repoPath: string): Promise<TaskPlan> {
-  const md = await readWorkingFile(repoPath, TASKS_MD_FILENAME);
-  return parseTaskPlanMarkdown(md);
-}
-
-async function saveTaskPlan(
-  projectId: string,
-  repoPath: string,
-  plan: TaskPlan,
-): Promise<void> {
-  const md = serializeTaskPlanMarkdown(projectId, plan);
-  await writeWorkingFile(repoPath, TASKS_MD_FILENAME, md);
-}
+import type { TaskPlan } from './tasks-parse.js';
+import { loadTaskPlan, saveTaskPlan } from './tasks-plan-io.js';
 
 export async function listProjectTasks(
-  _projectId: string,
+  projectId: string,
   repoPath: string,
   status?: TaskStatus,
 ): Promise<Task[]> {
-  const plan = await loadTaskPlan(repoPath);
+  const plan = await loadTaskPlan(projectId, repoPath);
   if (!status) return plan.tasks;
   return plan.tasks.filter((t) => t.status === status);
 }
 
+export async function getProjectTaskPlan(
+  projectId: string,
+  repoPath: string,
+): Promise<TaskPlan> {
+  return loadTaskPlan(projectId, repoPath);
+}
+
 export async function getProjectTask(
+  projectId: string,
   repoPath: string,
   taskId: string,
 ): Promise<Task | null> {
-  const plan = await loadTaskPlan(repoPath);
+  const plan = await loadTaskPlan(projectId, repoPath);
   return plan.tasks.find((t) => t.id === taskId) ?? null;
 }
 
@@ -103,7 +92,7 @@ export async function createProjectTask(
   const defaults = await loadProjectDateDefaults(repoPath);
   const task = buildNewTask(input, assigneeIds, defaults);
   return withProjectLock(projectId, async () => {
-    const plan = await loadTaskPlan(repoPath);
+    const plan = await loadTaskPlan(projectId, repoPath);
     plan.tasks.push(task);
     await saveTaskPlan(projectId, repoPath, plan);
     return task;
@@ -149,7 +138,7 @@ export async function updateProjectTask(
     }
   }
   return withProjectLock(projectId, async () => {
-    const plan = await loadTaskPlan(repoPath);
+    const plan = await loadTaskPlan(projectId, repoPath);
     const idx = plan.tasks.findIndex((t) => t.id === taskId);
     if (idx < 0) return null;
     const next = mergeTask(plan.tasks[idx], input);
@@ -165,7 +154,7 @@ export async function removeAssigneeFromAllTasks(
   userId: string,
 ): Promise<void> {
   await withProjectLock(projectId, async () => {
-    const plan = await loadTaskPlan(repoPath);
+    const plan = await loadTaskPlan(projectId, repoPath);
     const now = new Date().toISOString();
     let changed = false;
     const next = plan.tasks.map((task) => {
@@ -190,7 +179,7 @@ export async function deleteProjectTask(
   taskId: string,
 ): Promise<boolean> {
   return withProjectLock(projectId, async () => {
-    const plan = await loadTaskPlan(repoPath);
+    const plan = await loadTaskPlan(projectId, repoPath);
     const next = plan.tasks.filter((t) => t.id !== taskId);
     if (next.length === plan.tasks.length) return false;
     plan.tasks = next;
@@ -205,170 +194,10 @@ export async function reorderProjectTasks(
   input: ReorderTasksInput,
 ): Promise<Task[]> {
   return withProjectLock(projectId, async () => {
-    const plan = await loadTaskPlan(repoPath);
-    const next = applyReorder(plan.tasks, input.columns);
-    plan.tasks = next;
+    const plan = await loadTaskPlan(projectId, repoPath);
+    plan.tasks = applyReorder(plan.tasks, input.columns);
     await saveTaskPlan(projectId, repoPath, plan);
-    return next;
-  });
-}
-
-function buildParentMap(groups: TaskGroup[]): Map<string, string | null> {
-  return new Map(groups.map((g) => [g.id, g.parentGroupId]));
-}
-
-function buildChildrenMap(groups: TaskGroup[]): Map<string, string[]> {
-  const children = new Map<string, string[]>();
-  for (const g of groups) {
-    if (!g.parentGroupId) continue;
-    const list = children.get(g.parentGroupId) ?? [];
-    list.push(g.id);
-    children.set(g.parentGroupId, list);
-  }
-  return children;
-}
-
-function collectDescendantGroupIds(
-  groups: TaskGroup[],
-  groupId: string,
-): Set<string> {
-  const children = buildChildrenMap(groups);
-  const out = new Set<string>();
-  const stack: string[] = [groupId];
-
-  while (stack.length > 0) {
-    const cur = stack.pop()!;
-    if (out.has(cur)) continue;
-    out.add(cur);
-    const kids = children.get(cur) ?? [];
-    for (const k of kids) stack.push(k);
-  }
-
-  return out;
-}
-
-function assertMoveDoesNotCreateCycle(
-  groups: TaskGroup[],
-  movingGroupId: string,
-  nextParentGroupId: string | null,
-): void {
-  if (!nextParentGroupId) return;
-  if (nextParentGroupId === movingGroupId) {
-    throw new Error('Group cannot be moved under itself');
-  }
-
-  // If `movingGroupId` is an ancestor of `nextParentGroupId`, then the move creates a cycle.
-  const parentMap = buildParentMap(groups);
-  let cursor: string | null = nextParentGroupId;
-  while (cursor) {
-    if (cursor === movingGroupId) {
-      throw new Error('Group move would create a cycle');
-    }
-    cursor = parentMap.get(cursor) ?? null;
-  }
-}
-
-export async function createProjectTaskGroup(
-  projectId: string,
-  repoPath: string,
-  input: { title: string; parentGroupId: string | null },
-): Promise<TaskGroup> {
-  const title = input.title.trim();
-  if (!title) throw new Error('title required');
-
-  return withProjectLock(projectId, async () => {
-    const plan = await loadTaskPlan(repoPath);
-    const groupsById = new Set(plan.groups.map((g) => g.id));
-
-    if (input.parentGroupId && !groupsById.has(input.parentGroupId)) {
-      throw new Error('parentGroupId not found');
-    }
-
-    const group: TaskGroup = {
-      id: `grp_${ulid()}`,
-      title,
-      parentGroupId: input.parentGroupId ?? null,
-    };
-
-    plan.groups.push(group);
-    await saveTaskPlan(projectId, repoPath, plan);
-    return group;
-  });
-}
-
-export async function updateProjectTaskGroup(
-  projectId: string,
-  repoPath: string,
-  groupId: string,
-  input: { title?: string; parentGroupId?: string | null },
-): Promise<TaskGroup> {
-  return withProjectLock(projectId, async () => {
-    const plan = await loadTaskPlan(repoPath);
-    const idx = plan.groups.findIndex((g) => g.id === groupId);
-    if (idx < 0) throw new Error('Group not found');
-
-    const nextTitle =
-      input.title !== undefined ? input.title.trim() : plan.groups[idx].title;
-    if (input.title !== undefined && !nextTitle) throw new Error('title required');
-
-    const current = plan.groups[idx];
-    const nextParent = input.parentGroupId !== undefined ? input.parentGroupId : current.parentGroupId;
-
-    if (nextParent && !plan.groups.some((g) => g.id === nextParent)) {
-      throw new Error('parentGroupId not found');
-    }
-
-    assertMoveDoesNotCreateCycle(plan.groups, groupId, nextParent ?? null);
-
-    const isMoving = input.parentGroupId !== undefined && nextParent !== current.parentGroupId;
-
-    if (!isMoving) {
-      plan.groups[idx] = { ...current, title: nextTitle };
-      await saveTaskPlan(projectId, repoPath, plan);
-      return plan.groups[idx];
-    }
-
-    // Remove then append to ensure moved group becomes the last child of its new parent.
-    const nextGroups = plan.groups.filter((g) => g.id !== groupId);
-    const moved: TaskGroup = {
-      id: groupId,
-      title: nextTitle,
-      parentGroupId: nextParent ?? null,
-    };
-    nextGroups.push(moved);
-    plan.groups = nextGroups;
-
-    await saveTaskPlan(projectId, repoPath, plan);
-    return moved;
-  });
-}
-
-export async function deleteProjectTaskGroup(
-  projectId: string,
-  repoPath: string,
-  groupId: string,
-): Promise<boolean> {
-  return withProjectLock(projectId, async () => {
-    const plan = await loadTaskPlan(repoPath);
-    const exists = plan.groups.some((g) => g.id === groupId);
-    if (!exists) return false;
-
-    const toDelete = collectDescendantGroupIds(plan.groups, groupId);
-    plan.groups = plan.groups.filter((g) => !toDelete.has(g.id));
-
-    const now = new Date().toISOString();
-    plan.tasks = plan.tasks.map((t) => {
-      if (!t.groupId) return t;
-      if (!toDelete.has(t.groupId)) return t;
-      return {
-        ...t,
-        groupId: null,
-        updatedAt: now,
-      };
-    });
-
-    await saveTaskPlan(projectId, repoPath, plan);
-    return true;
+    return plan.tasks;
   });
 }
 
