@@ -98,7 +98,39 @@ function FrontmatterFields(props: {
         />
       </label>
       <StatusPriorityFields doc={doc} patch={patch} />
+      <ProjectDateFields doc={doc} patch={patch} />
     </>
+  );
+}
+
+function ProjectDateFields(props: {
+  doc: ProjectDocument;
+  patch: (partial: Partial<ProjectDocument>) => void;
+}) {
+  const { doc, patch } = props;
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <label className="grid gap-1 text-sm">
+        Start date
+        <Input
+          type="date"
+          value={doc.startDate ?? ''}
+          onChange={(e) =>
+            patch({ startDate: e.target.value ? e.target.value : null })
+          }
+        />
+      </label>
+      <label className="grid gap-1 text-sm">
+        End date
+        <Input
+          type="date"
+          value={doc.endDate ?? ''}
+          onChange={(e) =>
+            patch({ endDate: e.target.value ? e.target.value : null })
+          }
+        />
+      </label>
+    </div>
   );
 }
 

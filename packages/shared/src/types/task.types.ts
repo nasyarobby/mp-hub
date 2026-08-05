@@ -8,6 +8,12 @@ export type Task = {
   status: TaskStatus;
   assigneeIds: string[];
   due: string | null;
+  /** Assigned group; null means Root Group (project root). */
+  groupId: string | null;
+  /** Date-only strings used for a Gantt-like timeline. */
+  startDate: string | null;
+  /** Date-only strings used for a Gantt-like timeline. */
+  endDate: string | null;
   priority: TaskPriority;
   labels: string[];
   body: string;
@@ -21,6 +27,9 @@ export type CreateTaskInput = {
   status?: TaskStatus;
   assigneeIds?: string[];
   due?: string | null;
+  groupId?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
   priority?: TaskPriority;
   labels?: string[];
   body?: string;
@@ -31,6 +40,9 @@ export type UpdateTaskInput = {
   status?: TaskStatus;
   assigneeIds?: string[];
   due?: string | null;
+  groupId?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
   priority?: TaskPriority;
   labels?: string[];
   body?: string;

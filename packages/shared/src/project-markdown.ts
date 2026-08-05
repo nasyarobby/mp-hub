@@ -14,10 +14,17 @@ type FrontmatterRaw = {
   title?: string;
   status?: string;
   priority?: string;
+  start_date?: string;
+  end_date?: string;
   created_at?: string;
   updated_at?: string;
   labels?: unknown;
 };
+
+function parseOptionalDate(value: string | undefined): string | null {
+  if (!value || !value.trim()) return null;
+  return value.trim();
+}
 
 const SECTION_HEADINGS = [
   { key: 'summary' as const, pattern: /^#\s+Summary\s*$/i },
@@ -125,6 +132,12 @@ export function parseProjectMarkdown(markdown: string): ProjectDocument {
     title: typeof raw.title === 'string' ? raw.title : '',
     status: parseStatus(raw.status),
     priority: parsePriority(raw.priority),
+    startDate: parseOptionalDate(
+      typeof raw.start_date === 'string' ? raw.start_date : undefined,
+    ),
+    endDate: parseOptionalDate(
+      typeof raw.end_date === 'string' ? raw.end_date : undefined,
+    ),
     createdAt: typeof raw.created_at === 'string' ? raw.created_at : now,
     updatedAt: typeof raw.updated_at === 'string' ? raw.updated_at : now,
     labels: parseLabels(raw.labels),
@@ -140,6 +153,8 @@ export function serializeProjectMarkdown(doc: ProjectDocument): string {
     title: doc.title,
     status: doc.status,
     priority: doc.priority,
+    start_date: doc.startDate ?? '',
+    end_date: doc.endDate ?? '',
     created_at: doc.createdAt,
     updated_at: doc.updatedAt,
     labels: doc.labels,

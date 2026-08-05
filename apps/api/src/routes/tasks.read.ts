@@ -5,8 +5,11 @@ import { requireAuth } from '../auth/guards.js';
 import { canViewProject } from '../auth/project-access.js';
 import { findProjectById } from '../repositories/projects.repository.js';
 import { findVersion } from '../repositories/versions.repository.js';
-import { showFileAtTag } from '../services/git-repo.js';
-import { parseTasksMarkdown } from '../services/tasks-parse.js';
+import { readWorkingFile, showFileAtTag } from '../services/git-repo.js';
+import {
+  parseTaskPlanMarkdown,
+  parseTasksMarkdown,
+} from '../services/tasks-parse.js';
 import {
   getProjectTask,
   listProjectTasks,
@@ -57,6 +60,24 @@ function registerListAndGet(app: FastifyInstance): void {
     return { items };
   });
 
+  app.get<{ Params: { projectId: string } }>(
+    '/plan',
+    async (request, reply) => {
+      const user = requireAuth(request, reply);
+      if (!user) return;
+      const project = await findProjectById(request.params.projectId);
+      if (!project) return reply.code(404).send({ error: 'Not found' });
+      if (!(await canViewProject(user, project.id))) {
+        return reply.code(403).send({ error: 'Forbidden' });
+      }
+
+      const md = await readWorkingFile(project.repoPath, TASKS_MD_FILENAME);
+      const plan = parseTaskPlanMarkdown(md);
+      const root = buildTaskPlanTree(project.title, plan);
+      return { root };
+    },
+  );
+
   app.get<{ Params: { projectId: string; taskId: string } }>(
     '/:taskId',
     async (request, reply) => {
@@ -72,6 +93,79 @@ function registerListAndGet(app: FastifyInstance): void {
       return task;
     },
   );
+}
+
+type TaskPlanTreeGroupNode = {
+  kind: 'group';
+  id: string;
+  title: string;
+  children: TaskPlanTreeNode[];
+};
+
+type TaskPlanTreeTaskNode = {
+  kind: 'task';
+  id: string;
+  title: string;
+  status: TaskStatus;
+  startDate: string | null;
+  endDate: string | null;
+  groupId: string | null;
+};
+
+type TaskPlanTreeNode = TaskPlanTreeGroupNode | TaskPlanTreeTaskNode;
+
+function buildTaskPlanTree(
+  rootTitle: string,
+  plan: { groups: { id: string; title: string; parentGroupId: string | null }[]; tasks: { id: string; title: string; status: TaskStatus; startDate: string | null; endDate: string | null; groupId: string | null }[] },
+): TaskPlanTreeGroupNode {
+  const groupsById = new Map<string, TaskPlanTreeGroupNode>();
+  for (const g of plan.groups) {
+    groupsById.set(g.id, {
+      kind: 'group',
+      id: g.id,
+      title: g.title,
+      children: [],
+    });
+  }
+
+  const rootChildren: TaskPlanTreeNode[] = [];
+
+  // Nest group nodes first, preserving `groups` appearance order.
+  for (const g of plan.groups) {
+    const node = groupsById.get(g.id);
+    if (!node) continue;
+    const parentId = g.parentGroupId;
+    if (parentId && groupsById.has(parentId)) {
+      groupsById.get(parentId)!.children.push(node);
+    } else {
+      rootChildren.push(node);
+    }
+  }
+
+  // Then insert tasks under their assigned group (or root).
+  for (const t of plan.tasks) {
+    const taskNode: TaskPlanTreeTaskNode = {
+      kind: 'task',
+      id: t.id,
+      title: t.title,
+      status: t.status,
+      startDate: t.startDate,
+      endDate: t.endDate,
+      groupId: t.groupId,
+    };
+    if (t.groupId && groupsById.has(t.groupId)) {
+      groupsById.get(t.groupId)!.children.push(taskNode);
+    } else {
+      rootChildren.push(taskNode);
+    }
+  }
+
+  return {
+    kind: 'group',
+    id: 'root',
+    title: rootTitle,
+    children: rootChildren,
+  };
 }
 
 function parseStatusQuery(value?: string): TaskStatus | undefined {

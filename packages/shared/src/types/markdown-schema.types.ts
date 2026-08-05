@@ -9,6 +9,10 @@ export type ProjectDocumentFrontmatter = {
   title: string;
   status: ProjectStatus;
   priority: ProjectPriority;
+  /** Date-only YYYY-MM-DD; used as default for new tasks. */
+  startDate: string | null;
+  /** Date-only YYYY-MM-DD; used as default for new tasks. */
+  endDate: string | null;
   createdAt: string;
   updatedAt: string;
   labels: string[];

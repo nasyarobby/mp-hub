@@ -48,6 +48,8 @@ function buildSeedProjectMd(input: {
     title: input.title,
     status: 'draft',
     priority: 'medium',
+    startDate: null,
+    endDate: null,
     createdAt: now,
     updatedAt: now,
     labels: [],
@@ -65,6 +67,8 @@ project_id: ${projectId}
 ---
 
 # Tasks
+
+## groups
 
 ## open
 

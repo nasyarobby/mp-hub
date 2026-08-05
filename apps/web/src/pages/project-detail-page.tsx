@@ -7,6 +7,7 @@ import { TaskPanel } from '../components/task-panel.js';
 import { ProjectPlanSection } from '../components/project-plan-section.js';
 import { ProjectMembersSection } from '../components/project-members-section.js';
 import { ProjectTimeline } from '../components/project-timeline.js';
+import { ProjectTasksGantt } from '../components/project-tasks-gantt.js';
 import { canManageProject } from '../lib/project-access.js';
 
 export function ProjectDetailPage() {
@@ -50,6 +51,7 @@ export function ProjectDetailPage() {
         dataRevision={state.dataRevision}
         onTasksChanged={() => setTasksRevision((n) => n + 1)}
       />
+      <ProjectTasksGantt projectId={projectId} dataRevision={tasksRevision} />
       <ProjectTimeline
         projectId={projectId}
         versions={state.versions}

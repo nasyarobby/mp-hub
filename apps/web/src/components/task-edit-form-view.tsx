@@ -13,6 +13,13 @@ type Props = {
   setPriority: (v: TaskPriority) => void;
   due: string;
   setDue: (v: string) => void;
+  groupId: string | null;
+  setGroupId: (v: string | null) => void;
+  groupOptions: { id: string | null; label: string }[];
+  startDate: string;
+  setStartDate: (v: string) => void;
+  endDate: string;
+  setEndDate: (v: string) => void;
   members: ProjectMember[];
   assigneeIds: string[];
   setAssigneeIds: (ids: string[]) => void;
@@ -37,6 +44,13 @@ export function TaskEditFormView(props: Props) {
         setPriority={props.setPriority}
         due={props.due}
         setDue={props.setDue}
+        groupId={props.groupId}
+        setGroupId={props.setGroupId}
+        groupOptions={props.groupOptions}
+        startDate={props.startDate}
+        setStartDate={props.setStartDate}
+        endDate={props.endDate}
+        setEndDate={props.setEndDate}
       />
       <TaskAssigneePicker
         members={props.members}

@@ -11,14 +11,18 @@ import { canDeleteTask, canEditTasks } from '../auth/project-access.js';
 import { findProjectById } from '../repositories/projects.repository.js';
 import {
   createProjectTask,
+  createProjectTaskGroup,
   deleteProjectTask,
+  deleteProjectTaskGroup,
   reorderProjectTasks,
+  updateProjectTaskGroup,
   updateProjectTask,
 } from '../services/tasks-service.js';
 
 export function registerTaskWrites(app: FastifyInstance): void {
   registerCreate(app);
   registerReorder(app);
+  registerGroups(app);
   registerUpdateDelete(app);
 }
 
@@ -77,6 +81,83 @@ function registerReorder(app: FastifyInstance): void {
       }
     },
   );
+}
+
+function registerGroups(app: FastifyInstance): void {
+  app.post<{
+    Params: { projectId: string };
+    Body: { title: string; parentGroupId?: string | null };
+  }>('/groups', async (request, reply) => {
+    const user = requireAuth(request, reply);
+    if (!user) return;
+    const project = await findProjectById(request.params.projectId);
+    if (!project) return reply.code(404).send({ error: 'Not found' });
+    if (!(await canEditTasks(user, project.id))) {
+      return reply.code(403).send({ error: 'Forbidden' });
+    }
+    try {
+      const group = await createProjectTaskGroup(project.id, project.repoPath, {
+        title: request.body?.title ?? '',
+        parentGroupId:
+          request.body?.parentGroupId !== undefined
+            ? request.body.parentGroupId
+            : null,
+      });
+      return reply.code(201).send(group);
+    } catch (err) {
+      return reply.code(400).send({ error: String(err) });
+    }
+  });
+
+  app.patch<{
+    Params: { projectId: string; groupId: string };
+    Body: { title?: string; parentGroupId?: string | null };
+  }>('/groups/:groupId', async (request, reply) => {
+    const user = requireAuth(request, reply);
+    if (!user) return;
+    const project = await findProjectById(request.params.projectId);
+    if (!project) return reply.code(404).send({ error: 'Not found' });
+    if (!(await canEditTasks(user, project.id))) {
+      return reply.code(403).send({ error: 'Forbidden' });
+    }
+    try {
+      const group = await updateProjectTaskGroup(
+        project.id,
+        project.repoPath,
+        request.params.groupId,
+        {
+          title: request.body?.title,
+          parentGroupId: request.body?.parentGroupId,
+        },
+      );
+      return group;
+    } catch (err) {
+      return reply.code(400).send({ error: String(err) });
+    }
+  });
+
+  app.delete<{
+    Params: { projectId: string; groupId: string };
+  }>('/groups/:groupId', async (request, reply) => {
+    const user = requireAuth(request, reply);
+    if (!user) return;
+    const project = await findProjectById(request.params.projectId);
+    if (!project) return reply.code(404).send({ error: 'Not found' });
+    if (!(await canEditTasks(user, project.id))) {
+      return reply.code(403).send({ error: 'Forbidden' });
+    }
+    try {
+      const ok = await deleteProjectTaskGroup(
+        project.id,
+        project.repoPath,
+        request.params.groupId,
+      );
+      if (!ok) return reply.code(404).send({ error: 'Group not found' });
+      return { ok: true };
+    } catch (err) {
+      return reply.code(400).send({ error: String(err) });
+    }
+  });
 }
 
 function normalizeColumns(
