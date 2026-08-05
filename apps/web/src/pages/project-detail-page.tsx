@@ -15,6 +15,7 @@ export function ProjectDetailPage() {
   const { user } = useAuth();
   const state = useProjectDetail(projectId);
   const [tasksRevision, setTasksRevision] = useState(0);
+  const [boardSync, setBoardSync] = useState(0);
   const canRestore =
     user?.globalRole === 'admin' ||
     user?.globalRole === 'manager' ||
@@ -24,44 +25,91 @@ export function ProjectDetailPage() {
   if (!state.project) return <p>{state.error ?? 'Loading project…'}</p>;
 
   return (
+    <ProjectDetailView
+      projectId={projectId}
+      project={state.project}
+      error={state.error}
+      document={state.document}
+      members={state.members}
+      versions={state.versions}
+      canManage={canManage}
+      canRestore={canRestore}
+      canDelete={canManage}
+      boardRevision={state.dataRevision + boardSync}
+      ganttRevision={state.dataRevision + tasksRevision}
+      tasksRevision={tasksRevision}
+      onPublish={() => void state.load()}
+      onBoardChanged={() => setTasksRevision((n) => n + 1)}
+      onGanttChanged={() => setBoardSync((n) => n + 1)}
+      onRestored={() => state.reloadAfterRestore()}
+      onError={state.setError}
+    />
+  );
+}
+
+type DetailViewProps = {
+  projectId: string;
+  project: Project;
+  error: string | null;
+  document: string;
+  members: ProjectMember[];
+  versions: ProjectVersion[];
+  canManage: boolean;
+  canRestore: boolean;
+  canDelete: boolean;
+  boardRevision: number;
+  ganttRevision: number;
+  tasksRevision: number;
+  onPublish: () => void;
+  onBoardChanged: () => void;
+  onGanttChanged: () => void;
+  onRestored: () => Promise<void>;
+  onError: (error: string | null) => void;
+};
+
+function ProjectDetailView(props: DetailViewProps) {
+  return (
     <div className="flex flex-col gap-8">
       <header>
-        <h1 className="text-2xl font-semibold">{state.project.title}</h1>
+        <h1 className="text-2xl font-semibold">{props.project.title}</h1>
         <p className="text-muted">
-          {state.project.slug} · {state.project.status} · latest v
-          {state.project.latestVersion}
+          {props.project.slug} · {props.project.status} · latest v
+          {props.project.latestVersion}
         </p>
       </header>
-      {state.error && <p className="text-sm text-danger">{state.error}</p>}
+      {props.error && <p className="text-sm text-danger">{props.error}</p>}
       <ProjectPlanSection
-        projectId={projectId}
-        document={state.document}
-        onPublished={() => void state.load()}
-        onError={state.setError}
+        projectId={props.projectId}
+        document={props.document}
+        onPublished={props.onPublish}
+        onError={props.onError}
       />
       <ProjectMembersSection
-        projectId={projectId}
-        members={state.members}
-        canManage={canManage}
-        tasksRevision={tasksRevision}
+        projectId={props.projectId}
+        members={props.members}
+        canManage={props.canManage}
+        tasksRevision={props.tasksRevision}
       />
       <TaskPanel
-        projectId={projectId}
-        members={state.members}
-        dataRevision={state.dataRevision}
-        onTasksChanged={() => setTasksRevision((n) => n + 1)}
+        projectId={props.projectId}
+        members={props.members}
+        canDelete={props.canDelete}
+        dataRevision={props.boardRevision}
+        onTasksChanged={props.onBoardChanged}
       />
       <ProjectTasksGantt
-        projectId={projectId}
-        dataRevision={tasksRevision}
-        canManage={canManage}
+        projectId={props.projectId}
+        members={props.members}
+        dataRevision={props.ganttRevision}
+        canManage={props.canManage}
+        onTasksChanged={props.onGanttChanged}
       />
       <ProjectTimeline
-        projectId={projectId}
-        versions={state.versions}
-        canRestore={canRestore}
-        onRestored={() => state.reloadAfterRestore()}
-        onError={state.setError}
+        projectId={props.projectId}
+        versions={props.versions}
+        canRestore={props.canRestore}
+        onRestored={props.onRestored}
+        onError={props.onError}
       />
     </div>
   );

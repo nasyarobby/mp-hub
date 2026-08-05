@@ -59,11 +59,17 @@ export function useTaskPanelState(
         board.reload,
       ),
     onDrop: board.onDrop,
-    onSaved: async () => {
-      setEditing(null);
-      await board.reload();
-    },
+    onSaved: () => closeAndReload(setEditing, board.reload),
+    onDeleted: () => closeAndReload(setEditing, board.reload),
   };
+}
+
+async function closeAndReload(
+  setEditing: (t: Task | null) => void,
+  reload: () => Promise<void>,
+) {
+  setEditing(null);
+  await reload();
 }
 
 function useTaskBoard(

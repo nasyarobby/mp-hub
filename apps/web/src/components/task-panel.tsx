@@ -15,6 +15,8 @@ import { TaskCreateRow } from './task-create-row.js';
 type Props = {
   projectId: string;
   members: ProjectMember[];
+  /** When true, task edit modal can delete (staff/admin/manager). */
+  canDelete?: boolean;
   /** Bumped when project draft data is reloaded (e.g. after restore). */
   dataRevision?: number;
   /** Called after tasks are created, updated, or reordered. */
@@ -24,11 +26,19 @@ type Props = {
 export function TaskPanel({
   projectId,
   members,
+  canDelete = false,
   dataRevision = 0,
   onTasksChanged,
 }: Props) {
   const state = useTaskPanelState(projectId, dataRevision, onTasksChanged);
-  return <TaskPanelView {...state} members={members} projectId={projectId} />;
+  return (
+    <TaskPanelView
+      {...state}
+      members={members}
+      projectId={projectId}
+      canDelete={canDelete}
+    />
+  );
 }
 
 type ViewProps = {
@@ -40,6 +50,7 @@ type ViewProps = {
   visibleGrouped: TaskColumns;
   members: ProjectMember[];
   projectId: string;
+  canDelete: boolean;
   draggingId: string | null;
   setDraggingId: (id: string | null) => void;
   filters: TaskFilterId[];
@@ -52,6 +63,7 @@ type ViewProps = {
     beforeTaskId: string | null,
   ) => Promise<void>;
   onSaved: () => Promise<void>;
+  onDeleted: () => Promise<void>;
 };
 
 function TaskPanelView(props: ViewProps) {
@@ -74,11 +86,14 @@ function TaskPanelView(props: ViewProps) {
       {props.error && <p className="text-sm text-danger">{props.error}</p>}
       {props.editing && (
         <TaskEditForm
+          key={props.editing.id}
           projectId={props.projectId}
           task={props.editing}
           members={props.members}
+          canDelete={props.canDelete}
           onClose={() => props.setEditing(null)}
           onSaved={props.onSaved}
+          onDeleted={props.onDeleted}
         />
       )}
       <TaskBoardGrid {...props} />

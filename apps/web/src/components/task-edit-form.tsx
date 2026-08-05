@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { Modal, useOverlayState } from '@heroui/react';
 import type { ProjectMember, Task, TaskPriority, TaskStatus } from '@mp/shared';
 import { api } from '../lib/api.js';
 import { TaskEditFormView } from './task-edit-form-view.js';
@@ -7,8 +8,11 @@ type Props = {
   projectId: string;
   task: Task;
   members: ProjectMember[];
+  /** When true, show Delete (requires manage permission on the server). */
+  canDelete?: boolean;
   onClose: () => void;
   onSaved: () => Promise<void>;
+  onDeleted?: () => Promise<void>;
 };
 
 type TaskPlanTreeGroupNode = {
@@ -36,76 +40,135 @@ type TaskPlanResponse = {
 
 type GroupOption = { id: string | null; label: string };
 
+type EditValues = {
+  title: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  due: string;
+  groupId: string | null;
+  startDate: string;
+  endDate: string;
+  assigneeIds: string[];
+};
+
 export function TaskEditForm(props: Props) {
-  const [title, setTitle] = useState(props.task.title);
-  const [status, setStatus] = useState<TaskStatus>(props.task.status);
-  const [priority, setPriority] = useState<TaskPriority>(props.task.priority);
-  const [due, setDue] = useState(props.task.due ?? '');
-  const [assigneeIds, setAssigneeIds] = useState(props.task.assigneeIds);
-  const [groupId, setGroupId] = useState<string | null>(props.task.groupId);
-  const [startDate, setStartDate] = useState(props.task.startDate ?? '');
-  const [endDate, setEndDate] = useState(props.task.endDate ?? '');
-  const [groupOptions, setGroupOptions] = useState<GroupOption[]>(() => {
-    const opts: GroupOption[] = [{ id: null, label: 'Root' }];
-    if (props.task.groupId) {
-      opts.push({ id: props.task.groupId, label: props.task.groupId });
-    }
-    return opts;
+  const form = useTaskEditForm(props);
+
+  return (
+    <Modal state={form.state}>
+      <Modal.Backdrop>
+        <Modal.Container size="lg" scroll="inside">
+          <Modal.Dialog>
+            {({ close }) => (
+              <TaskEditFormView {...form.viewProps} onClose={close} />
+            )}
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal>
+  );
+}
+
+function useTaskEditForm(props: Props) {
+  const fields = useTaskEditFields(props.task);
+  const groupOptions = useGroupOptions(props.projectId, props.task.groupId);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const state = useOverlayState({
+    defaultOpen: true,
+    onOpenChange: (isOpen) => {
+      if (!isOpen) props.onClose();
+    },
   });
+  const { values, ...fieldProps } = fields;
+  const canDelete = Boolean(props.canDelete && props.onDeleted);
+
+  return {
+    state,
+    viewProps: {
+      ...fieldProps,
+      groupOptions,
+      members: props.members,
+      error,
+      busy,
+      canDelete,
+      onSubmit: (e: FormEvent) =>
+        submitTaskEdit(e, props, values, setError, setBusy, state),
+      onDelete: () =>
+        deleteTask(props, setError, setBusy, state),
+    },
+  };
+}
+
+function useTaskEditFields(task: Task) {
+  const [title, setTitle] = useState(task.title);
+  const [status, setStatus] = useState<TaskStatus>(task.status);
+  const [priority, setPriority] = useState<TaskPriority>(task.priority);
+  const [due, setDue] = useState(task.due ?? '');
+  const [assigneeIds, setAssigneeIds] = useState(task.assigneeIds);
+  const [groupId, setGroupId] = useState<string | null>(task.groupId);
+  const [startDate, setStartDate] = useState(task.startDate ?? '');
+  const [endDate, setEndDate] = useState(task.endDate ?? '');
+  const values: EditValues = {
+    title,
+    status,
+    priority,
+    due,
+    groupId,
+    startDate,
+    endDate,
+    assigneeIds,
+  };
+
+  return {
+    title,
+    setTitle,
+    status,
+    setStatus,
+    priority,
+    setPriority,
+    due,
+    setDue,
+    groupId,
+    setGroupId,
+    startDate,
+    setStartDate,
+    endDate,
+    setEndDate,
+    assigneeIds,
+    setAssigneeIds,
+    values,
+  };
+}
+
+function useGroupOptions(projectId: string, taskGroupId: string | null) {
+  const [groupOptions, setGroupOptions] = useState<GroupOption[]>(() =>
+    fallbackGroupOptions(taskGroupId),
+  );
+
   useEffect(() => {
     let cancelled = false;
-    const baseOptions: GroupOption[] = [{ id: null, label: 'Root' }];
-    if (props.task.groupId) {
-      baseOptions.push({ id: props.task.groupId, label: props.task.groupId });
-    }
+    const baseOptions = fallbackGroupOptions(taskGroupId);
     setGroupOptions(baseOptions);
-    void api<TaskPlanResponse>(`/api/projects/${props.projectId}/tasks/plan`)
+    void api<TaskPlanResponse>(`/api/projects/${projectId}/tasks/plan`)
       .then((data) => {
-        if (cancelled) return;
-        setGroupOptions(buildGroupOptions(data.root));
+        if (!cancelled) setGroupOptions(buildGroupOptions(data.root));
       })
       .catch(() => {
-        if (cancelled) return;
-        setGroupOptions(baseOptions);
+        if (!cancelled) setGroupOptions(baseOptions);
       });
     return () => {
       cancelled = true;
     };
-  }, [props.projectId]);
-  const [error, setError] = useState<string | null>(null);
+  }, [projectId, taskGroupId]);
 
-  return (
-    <TaskEditFormView
-      title={title}
-      setTitle={setTitle}
-      status={status}
-      setStatus={setStatus}
-      priority={priority}
-      setPriority={setPriority}
-      due={due}
-      setDue={setDue}
-      groupId={groupId}
-      setGroupId={setGroupId}
-      groupOptions={groupOptions}
-      startDate={startDate}
-      setStartDate={setStartDate}
-      endDate={endDate}
-      setEndDate={setEndDate}
-      members={props.members}
-      assigneeIds={assigneeIds}
-      setAssigneeIds={setAssigneeIds}
-      error={error}
-      onClose={props.onClose}
-      onSubmit={(e) =>
-        submitTaskEdit(
-          e,
-          props,
-          { title, status, priority, due, groupId, startDate, endDate, assigneeIds },
-          setError,
-        )
-      }
-    />
-  );
+  return groupOptions;
+}
+
+function fallbackGroupOptions(taskGroupId: string | null): GroupOption[] {
+  const opts: GroupOption[] = [{ id: null, label: 'Root' }];
+  if (taskGroupId) opts.push({ id: taskGroupId, label: taskGroupId });
+  return opts;
 }
 
 function buildGroupOptions(root: TaskPlanTreeGroupNode): GroupOption[] {
@@ -119,9 +182,7 @@ function buildGroupOptions(root: TaskPlanTreeGroupNode): GroupOption[] {
         label: `${'  '.repeat(depth)}${node.title}`,
       });
     }
-    for (const child of node.children) {
-      walk(child, depth + 1);
-    }
+    for (const child of node.children) walk(child, depth + 1);
   }
 
   for (const child of root.children) walk(child, 0);
@@ -131,20 +192,14 @@ function buildGroupOptions(root: TaskPlanTreeGroupNode): GroupOption[] {
 async function submitTaskEdit(
   e: FormEvent,
   props: Props,
-  values: {
-    title: string;
-    status: TaskStatus;
-    priority: TaskPriority;
-    due: string;
-    groupId: string | null;
-    startDate: string;
-    endDate: string;
-    assigneeIds: string[];
-  },
+  values: EditValues,
   setError: (v: string | null) => void,
+  setBusy: (v: boolean) => void,
+  state: { close: () => void },
 ) {
   e.preventDefault();
   setError(null);
+  setBusy(true);
   try {
     await api(`/api/projects/${props.projectId}/tasks/${props.task.id}`, {
       method: 'PATCH',
@@ -160,7 +215,32 @@ async function submitTaskEdit(
       }),
     });
     await props.onSaved();
+    state.close();
   } catch (err) {
     setError(err instanceof Error ? err.message : 'Update failed');
+    setBusy(false);
+  }
+}
+
+async function deleteTask(
+  props: Props,
+  setError: (v: string | null) => void,
+  setBusy: (v: boolean) => void,
+  state: { close: () => void },
+) {
+  if (!props.onDeleted) return;
+  const ok = window.confirm(`Delete task "${props.task.title}"?`);
+  if (!ok) return;
+  setError(null);
+  setBusy(true);
+  try {
+    await api(`/api/projects/${props.projectId}/tasks/${props.task.id}`, {
+      method: 'DELETE',
+    });
+    await props.onDeleted();
+    state.close();
+  } catch (err) {
+    setError(err instanceof Error ? err.message : 'Delete failed');
+    setBusy(false);
   }
 }

@@ -1,5 +1,5 @@
 import { FormEvent } from 'react';
-import { Button } from '@heroui/react';
+import { Button, Modal } from '@heroui/react';
 import type { ProjectMember, TaskPriority, TaskStatus } from '@mp/shared';
 import { TaskAssigneePicker } from './task-assignee-picker.js';
 import { TaskFieldInputs } from './task-field-inputs.js';
@@ -24,17 +24,29 @@ type Props = {
   assigneeIds: string[];
   setAssigneeIds: (ids: string[]) => void;
   error: string | null;
+  busy: boolean;
+  canDelete: boolean;
   onClose: () => void;
   onSubmit: (e: FormEvent) => Promise<void>;
+  onDelete: () => Promise<void>;
 };
 
 export function TaskEditFormView(props: Props) {
   return (
-    <form
-      onSubmit={(e) => void props.onSubmit(e)}
-      className="grid gap-3 rounded-xl border border-separator bg-surface p-4"
-    >
-      <h3 className="font-medium">Edit task</h3>
+    <form onSubmit={(e) => void props.onSubmit(e)} className="flex flex-col">
+      <Modal.CloseTrigger />
+      <Modal.Header>
+        <Modal.Heading>Edit task</Modal.Heading>
+      </Modal.Header>
+      <TaskEditFormBody {...props} />
+      <TaskEditFormFooter {...props} />
+    </form>
+  );
+}
+
+function TaskEditFormBody(props: Props) {
+  return (
+    <Modal.Body className="grid gap-3">
       <TaskFieldInputs
         title={props.title}
         setTitle={props.setTitle}
@@ -58,14 +70,38 @@ export function TaskEditFormView(props: Props) {
         onChange={props.setAssigneeIds}
       />
       {props.error && <p className="text-sm text-danger">{props.error}</p>}
-      <div className="flex gap-2">
-        <Button type="submit" variant="primary">
-          Save
+    </Modal.Body>
+  );
+}
+
+function TaskEditFormFooter(props: Props) {
+  return (
+    <Modal.Footer className="flex justify-between gap-2">
+      {props.canDelete ? (
+        <Button
+          type="button"
+          variant="danger"
+          onPress={() => void props.onDelete()}
+          isDisabled={props.busy}
+        >
+          Delete
         </Button>
-        <Button type="button" variant="secondary" onPress={props.onClose}>
+      ) : (
+        <span />
+      )}
+      <div className="flex gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          onPress={props.onClose}
+          isDisabled={props.busy}
+        >
           Cancel
         </Button>
+        <Button type="submit" variant="primary" isDisabled={props.busy}>
+          Save
+        </Button>
       </div>
-    </form>
+    </Modal.Footer>
   );
 }
